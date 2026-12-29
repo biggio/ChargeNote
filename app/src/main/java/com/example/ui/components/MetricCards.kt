@@ -1,13 +1,16 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,23 +19,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AttachMoney
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.ElectricCar
-import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.filled.ShowChart
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.VehicleSettings
 import com.example.ui.theme.LocalExtendedColors
+import com.example.ui.theme.TabularFontFeature
 import com.example.util.CalculationUtils
 import com.example.util.OverallMetrics
 import com.example.util.PeriodStats
@@ -49,175 +51,170 @@ import kotlin.math.roundToInt
 fun VehicleHeroCard(
     vehicleSettings: VehicleSettings,
     metrics: OverallMetrics,
+    latestSocPercent: Int? = null,
     modifier: Modifier = Modifier
 ) {
-    val extendedColors = LocalExtendedColors.current
+    val colorScheme = MaterialTheme.colorScheme
+    val rawProgress = (metrics.rangeAchievementRate / 100.0).toFloat().coerceIn(0f, 1f)
+    val animatedProgress by animateFloatAsState(
+        targetValue = rawProgress,
+        animationSpec = spring(stiffness = Spring.StiffnessLow),
+        label = "rangeGaugeProgress"
+    )
 
-    Box(
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = colorScheme.primaryContainer,
+        contentColor = colorScheme.onPrimaryContainer,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(extendedColors.heroBackground)
-            .border(1.dp, extendedColors.cardBorder, RoundedCornerShape(28.dp))
-            .padding(20.dp)
             .testTag("vehicle_hero_card")
     ) {
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Left: Vehicle pill + estimated full range readout
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                // Vehicle Icon Box & Name
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    shape = CircleShape,
+                    color = colorScheme.surface.copy(alpha = 0.5f),
+                    contentColor = colorScheme.onPrimaryContainer
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(extendedColors.accentPrimary),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.DirectionsCar,
                             contentDescription = "Vehicle",
-                            tint = Color.White,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(14.dp)
                         )
-                    }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Column {
                         Text(
-                            text = vehicleSettings.vehicleName,
-                            fontSize = 18.sp,
+                            text = "${CalculationUtils.formatNumber(vehicleSettings.usableBatteryKwh, 1)} kWh",
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = extendedColors.heroText,
-                            letterSpacing = (-0.3).sp
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "${CalculationUtils.formatNumber(vehicleSettings.usableBatteryKwh, 1)} kWh 電池 · ${CalculationUtils.formatNumber(vehicleSettings.officialRangeKm, 1)} km (${vehicleSettings.ratingStandard})",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = extendedColors.heroText.copy(alpha = 0.75f)
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TabularFontFeature)
                         )
                     }
                 }
 
-                // Records badge
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(extendedColors.heroSubCardBg)
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "${metrics.totalRecordsCount} 筆紀錄",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = extendedColors.heroText
-                    )
-                }
-            }
+                Spacer(modifier = Modifier.height(6.dp))
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Sub-Cards Row inside Hero (Geometric Balance signature 2-col metric cards)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Estimated Full Range Card
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(extendedColors.heroSubCardBg)
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
-                ) {
-                    Text(
-                        text = "實測滿電預估續航",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = extendedColors.heroText.copy(alpha = 0.65f),
-                        letterSpacing = 0.5.sp
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            text = CalculationUtils.formatCurrency(metrics.estimatedFullRangeKm),
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = extendedColors.heroText
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = "km",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = extendedColors.heroText.copy(alpha = 0.8f),
-                            modifier = Modifier.padding(bottom = 2.dp)
-                        )
-                    }
-                }
-
-                // Range Achievement Rate Card
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(extendedColors.heroSubCardBg)
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
-                ) {
-                    Text(
-                        text = "標定達成率",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = extendedColors.heroText.copy(alpha = 0.65f),
-                        letterSpacing = 0.5.sp
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            text = CalculationUtils.formatNumber(metrics.rangeAchievementRate, 1),
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = extendedColors.heroText
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = "%",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = extendedColors.heroText.copy(alpha = 0.8f),
-                            modifier = Modifier.padding(bottom = 2.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Range Progress Bar with sleek geometric edges
-            val progress = (metrics.rangeAchievementRate / 100.0).toFloat().coerceIn(0f, 1f)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(extendedColors.heroSubCardBg)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(if (progress > 0f) progress else 0.01f)
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(extendedColors.accentPrimary)
+                Text(
+                    text = "實測滿電預估續航",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
                 )
+
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = CalculationUtils.formatCurrency(metrics.estimatedFullRangeKm),
+                        style = MaterialTheme.typography.displayMedium,
+                        color = colorScheme.onPrimaryContainer
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = vehicleSettings.distanceUnit,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                        modifier = Modifier.padding(bottom = 5.dp)
+                    )
+                }
+
+                Text(
+                    text = "標定 ${CalculationUtils.formatCurrency(vehicleSettings.officialRangeKm)} ${vehicleSettings.distanceUnit} (${vehicleSettings.ratingStandard})",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            // Right: Semi-circular Achievement Gauge + Latest SoC Pill
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(width = 126.dp, height = 74.dp),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    val trackColor = colorScheme.onPrimaryContainer.copy(alpha = 0.16f)
+                    val activeColor = colorScheme.primary
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val strokePx = 12.dp.toPx()
+                        val arcDiameter = size.width - strokePx
+                        val topLeft = Offset(strokePx / 2f, strokePx / 2f + 2.dp.toPx())
+                        val arcSize = Size(arcDiameter, arcDiameter)
+
+                        drawArc(
+                            color = trackColor,
+                            startAngle = 180f,
+                            sweepAngle = 180f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                        )
+                        if (animatedProgress > 0f) {
+                            drawArc(
+                                color = activeColor,
+                                startAngle = 180f,
+                                sweepAngle = 180f * animatedProgress,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                            )
+                        }
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    ) {
+                        Text(
+                            text = "${CalculationUtils.formatNumber(metrics.rangeAchievementRate, 0)}%",
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Black,
+                            color = colorScheme.onPrimaryContainer,
+                            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = TabularFontFeature)
+                        )
+                        Text(
+                            text = "達成率",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
+                        )
+                    }
+                }
+
+                if (latestSocPercent != null) {
+                    Surface(
+                        shape = CircleShape,
+                        color = colorScheme.primary,
+                        contentColor = colorScheme.onPrimary
+                    ) {
+                        Text(
+                            text = "最新電量 $latestSocPercent%",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TabularFontFeature)
+                        )
+                    }
+                }
             }
         }
     }
@@ -234,16 +231,13 @@ fun MetricCard(
     modifier: Modifier = Modifier,
     subValue: String? = null
 ) {
-    val extendedColors = LocalExtendedColors.current
-
-    Box(
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = colorScheme.surfaceContainer,
         modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(extendedColors.cardBackground)
-            .border(1.dp, extendedColors.cardBorder, RoundedCornerShape(24.dp))
-            .padding(16.dp)
     ) {
-        Column {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -253,14 +247,13 @@ fun MetricCard(
                     text = title,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = extendedColors.textSecondary,
-                    letterSpacing = 0.3.sp
+                    color = colorScheme.onSurfaceVariant
                 )
                 Box(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(iconColor.copy(alpha = 0.12f)),
+                        .background(iconColor.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -278,17 +271,17 @@ fun MetricCard(
                 Text(
                     text = value,
                     fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = extendedColors.textPrimary,
-                    letterSpacing = (-0.5).sp
+                    fontWeight = FontWeight.Black,
+                    color = colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = TabularFontFeature)
                 )
                 if (unit.isNotEmpty()) {
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = unit,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = extendedColors.textSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 2.dp)
                     )
                 }
@@ -300,16 +293,15 @@ fun MetricCard(
                     text = subValue,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = extendedColors.accentSecondary
+                    color = colorScheme.primary
                 )
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 fontSize = 11.sp,
-                color = extendedColors.textMuted
+                color = colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
             )
         }
     }
@@ -321,201 +313,194 @@ fun PeriodDepthAnalysisCard(
     currencyUnit: String = "TWD",
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val extendedColors = LocalExtendedColors.current
 
     val diff = periodStats.efficiencyDiffPercent
-    val isPositive = diff >= 0
-    val badgeText = if (diff < -5.0) {
-        "💨 能耗偏高 (${CalculationUtils.formatNumber(diff, 1)}%)"
-    } else if (diff > 5.0) {
-        "🌱 節能優秀 (+${CalculationUtils.formatNumber(diff, 1)}%)"
-    } else {
-        "⚖️ 接近均值 (${if (diff >= 0) "+" else ""}${CalculationUtils.formatNumber(diff, 1)}%)"
+    val badgeText = when {
+        diff < -5.0 -> "能耗偏高 ${CalculationUtils.formatNumber(diff, 1)}%"
+        diff > 5.0 -> "節能優秀 +${CalculationUtils.formatNumber(diff, 1)}%"
+        else -> "接近均值 ${if (diff >= 0) "+" else ""}${CalculationUtils.formatNumber(diff, 1)}%"
+    }
+    val badgeColor = when {
+        diff < -5.0 -> colorScheme.error
+        diff > 5.0 -> extendedColors.acColor
+        else -> colorScheme.primary
     }
 
-    val badgeColor = if (diff < -5.0) Color(0xFFDC2626) else if (diff > 5.0) Color(0xFF16A34A) else extendedColors.accentPrimary
+    val dcPercent = if (periodStats.chargeCount > 0) {
+        ((periodStats.dcCount.toDouble() / periodStats.chargeCount) * 100).roundToInt().coerceIn(0, 100)
+    } else 0
+    val acPercent = 100 - dcPercent
 
-    Box(
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = colorScheme.surfaceContainerLow,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(extendedColors.cardBackground)
-            .border(1.dp, extendedColors.cardBorder, RoundedCornerShape(24.dp))
-            .padding(18.dp)
             .testTag("period_depth_analysis_card")
     ) {
-        Column {
-            // Header
+        Column(modifier = Modifier.padding(18.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(extendedColors.accentPrimary.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = "📊", fontSize = 16.sp)
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "${periodStats.periodKey} 能耗深度解析",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = extendedColors.textPrimary
-                    )
-                }
+                Text(
+                    text = "${periodStats.periodKey} 深度解析",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colorScheme.onSurface
+                )
 
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(badgeColor.copy(alpha = 0.12f))
-                        .border(1.dp, badgeColor.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                Surface(
+                    shape = CircleShape,
+                    color = badgeColor.copy(alpha = 0.14f)
                 ) {
                     Text(
                         text = badgeText,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = badgeColor
+                        color = badgeColor,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 2x2 Grid stats with Geometric Balance sub-cards
-            Row(modifier = Modifier.fillMaxWidth()) {
-                // Col 1: Distance
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(extendedColors.subCardBackground)
-                        .padding(12.dp)
-                ) {
-                    Text(text = "該期總行駛里程", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = extendedColors.textSecondary)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "+${CalculationUtils.formatNumber(periodStats.totalDistanceKm, 1)} km",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = extendedColors.rangeCyan
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "儀表 ${CalculationUtils.formatCurrency(periodStats.startOdometer)} → ${CalculationUtils.formatCurrency(periodStats.endOdometer)}",
-                        fontSize = 10.sp,
-                        color = extendedColors.textMuted
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                // Col 2: Efficiency
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(extendedColors.subCardBackground)
-                        .padding(12.dp)
-                ) {
-                    Text(text = "該期實測電耗", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = extendedColors.textSecondary)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "${CalculationUtils.formatNumber(periodStats.efficiencyKmPerKwh, 2)} km/kWh",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = extendedColors.accentSecondary
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "${CalculationUtils.formatNumber(periodStats.consumptionKwhPer100Km, 1)} kWh/100km",
-                        fontSize = 10.sp,
-                        color = extendedColors.textMuted
-                    )
-                }
+            // 2x2 Tonal Bento Grid
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                DepthSubTile(
+                    label = "總行駛里程",
+                    value = "+${CalculationUtils.formatNumber(periodStats.totalDistanceKm, 0)} km",
+                    sub = "${CalculationUtils.formatCurrency(periodStats.startOdometer)} → ${CalculationUtils.formatCurrency(periodStats.endOdometer)}",
+                    valueColor = colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                DepthSubTile(
+                    label = "實測電耗",
+                    value = "${CalculationUtils.formatNumber(periodStats.efficiencyKmPerKwh, 2)} km/kWh",
+                    sub = "${CalculationUtils.formatNumber(periodStats.consumptionKwhPer100Km, 1)} kWh/100km",
+                    valueColor = colorScheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Row(modifier = Modifier.fillMaxWidth()) {
-                // Col 3: Energy
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(extendedColors.subCardBackground)
-                        .padding(12.dp)
-                ) {
-                    Text(text = "該期總用電度數", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = extendedColors.textSecondary)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "${CalculationUtils.formatNumber(periodStats.totalNetEnergyKwh, 1)} kWh",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = extendedColors.textPrimary
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "充入 ${CalculationUtils.formatNumber(periodStats.totalChargedKwh, 1)}k (DC ${CalculationUtils.formatCurrency(periodStats.dcChargedKwh)}k / AC ${CalculationUtils.formatCurrency(periodStats.acChargedKwh)}k)",
-                        fontSize = 10.sp,
-                        color = extendedColors.textMuted
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                // Col 4: Cost
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(extendedColors.subCardBackground)
-                        .padding(12.dp)
-                ) {
-                    Text(text = "該期充電支出", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = extendedColors.textSecondary)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "$currencyUnit ${CalculationUtils.formatCurrency(periodStats.totalCost)}",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = extendedColors.costOrange
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "$currencyUnit ${CalculationUtils.formatNumber(periodStats.costPerKm, 2)}/km · $currencyUnit ${CalculationUtils.formatNumber(periodStats.costPerKwh, 2)}/kWh",
-                        fontSize = 10.sp,
-                        color = extendedColors.textMuted
-                    )
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                DepthSubTile(
+                    label = "總用電度數",
+                    value = "${CalculationUtils.formatNumber(periodStats.totalChargedKwh, 1)} kWh",
+                    sub = "DC ${CalculationUtils.formatCurrency(periodStats.dcChargedKwh)} / AC ${CalculationUtils.formatCurrency(periodStats.acChargedKwh)}",
+                    valueColor = colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                DepthSubTile(
+                    label = "總充電支出",
+                    value = "$currencyUnit ${CalculationUtils.formatCurrency(periodStats.totalCost)}",
+                    sub = "${CalculationUtils.formatNumber(periodStats.costPerKwh, 2)} /度 · ${CalculationUtils.formatNumber(periodStats.costPerKm, 2)} /km",
+                    valueColor = extendedColors.costOrange,
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Charge frequency breakdown
-            val dcPercent = if (periodStats.chargeCount > 0) ((periodStats.dcCount.toDouble() / periodStats.chargeCount) * 100).roundToInt() else 0
+            // Expressive DC vs AC proportion capsule bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "⚡ 該期共充電 ${periodStats.chargeCount} 次 (DC 快充 ${periodStats.dcCount} 次 · AC 慢充 ${periodStats.acCount} 次)",
+                    text = "DC 快充 ${periodStats.dcCount} 次 ($dcPercent%)",
                     fontSize = 12.sp,
-                    color = extendedColors.textSecondary,
-                    modifier = Modifier.weight(1f)
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "DC: $dcPercent%",
+                    text = "AC 慢充 ${periodStats.acCount} 次 ($acPercent%)",
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = extendedColors.dcColor
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onSurfaceVariant
                 )
             }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .clip(CircleShape)
+                    .background(colorScheme.surfaceContainerHighest),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                if (dcPercent > 0) {
+                    Box(
+                        modifier = Modifier
+                            .weight(dcPercent.toFloat())
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(colorScheme.primary)
+                    )
+                }
+                if (acPercent > 0) {
+                    Box(
+                        modifier = Modifier
+                            .weight(acPercent.toFloat())
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(extendedColors.acColor)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DepthSubTile(
+    label: String,
+    value: String,
+    sub: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = colorScheme.surfaceContainer,
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = value,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Black,
+                color = valueColor,
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TabularFontFeature)
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = sub,
+                fontSize = 11.sp,
+                color = colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                maxLines = 1
+            )
         }
     }
 }

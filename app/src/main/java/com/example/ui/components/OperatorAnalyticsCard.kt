@@ -1,16 +1,13 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,14 +16,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Business
-import androidx.compose.material.icons.filled.ElectricBolt
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.PieChart
-import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,20 +35,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.LocalExtendedColors
+import com.example.ui.theme.TabularFontFeature
 import com.example.util.CalculationUtils
 import com.example.util.OperatorMetricTab
 import com.example.util.OperatorStats
 
 private val OPERATOR_PALETTE = listOf(
-    Color(0xFF10B981), // Emerald Green (Home / #1)
-    Color(0xFF38BDF8), // Cyan
-    Color(0xFFF59E0B), // Amber / Orange
-    Color(0xFF8B5CF6), // Purple
-    Color(0xFFEC4899), // Pink
-    Color(0xFF3B82F6), // Blue
-    Color(0xFF14B8A6), // Teal
-    Color(0xFF64748B)  // Slate
+    Color(0xFF10B981),
+    Color(0xFF3B5BA9),
+    Color(0xFFF59E0B),
+    Color(0xFF8B5CF6),
+    Color(0xFFEC4899),
+    Color(0xFF0EA5E9),
+    Color(0xFF14B8A6),
+    Color(0xFF64748B)
 )
 
 @Composable
@@ -62,16 +57,13 @@ fun OperatorAnalyticsCard(
     selectedTab: OperatorMetricTab,
     onTabSelect: (OperatorMetricTab) -> Unit,
     currencyUnit: String,
+    onOperatorClick: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val extendedColors = LocalExtendedColors.current
+    val colorScheme = MaterialTheme.colorScheme
     var isExpanded by remember { mutableStateOf(false) }
 
     if (operatorStatsList.isEmpty()) return
-
-    val totalChargedKwh = operatorStatsList.sumOf { it.totalChargedKwh }
-    val totalSessions = operatorStatsList.sumOf { it.sessionCount }
-    val totalCost = operatorStatsList.sumOf { it.totalCost }
 
     val sortedList = remember(operatorStatsList, selectedTab) {
         when (selectedTab) {
@@ -80,83 +72,72 @@ fun OperatorAnalyticsCard(
             OperatorMetricTab.COST -> operatorStatsList.sortedByDescending { it.totalCost }
         }
     }
+    val displayList = if (isExpanded || sortedList.size <= 4) sortedList else sortedList.take(4)
 
-    val displayList = if (isExpanded || sortedList.size <= 3) sortedList else sortedList.take(3)
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(extendedColors.cardBackground)
-            .border(1.dp, extendedColors.cardBorder, RoundedCornerShape(16.dp))
-            .padding(16.dp)
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = colorScheme.surfaceContainerLow,
+        modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // Header Row
+        Column(modifier = Modifier.padding(18.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(extendedColors.accentPrimary.copy(alpha = 0.15f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PieChart,
-                            contentDescription = "Operator Distribution",
-                            tint = extendedColors.accentPrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = "充電營運商佔比分析",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = extendedColors.textPrimary
-                        )
-                        Text(
-                            text = "共 ${operatorStatsList.size} 家營運商紀錄 · 主要為 ${sortedList.firstOrNull()?.operatorName ?: ""}",
-                            fontSize = 11.sp,
-                            color = extendedColors.textSecondary
-                        )
-                    }
+                Column {
+                    Text(
+                        text = "充電營運商佔比",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colorScheme.onSurface
+                    )
+                    Text(
+                        text = "點擊品牌可直接篩選明細紀錄",
+                        fontSize = 12.sp,
+                        color = colorScheme.onSurfaceVariant
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = colorScheme.surfaceContainerHighest
+                ) {
+                    Text(
+                        text = "${operatorStatsList.size} 家",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Metric Selector Tabs (電量 / 次數 / 花費)
+            // Pill Segmented Tabs
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(extendedColors.subCardBackground)
-                    .padding(3.dp),
+                    .clip(CircleShape)
+                    .background(colorScheme.surfaceContainerHighest)
+                    .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                OperatorMetricTab.values().forEach { tab ->
+                OperatorMetricTab.entries.forEach { tab ->
                     val isSelected = tab == selectedTab
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (isSelected) extendedColors.cardBackground else Color.Transparent)
+                            .clip(CircleShape)
+                            .background(if (isSelected) colorScheme.surfaceContainerLow else Color.Transparent)
                             .clickable { onTabSelect(tab) }
-                            .padding(vertical = 6.dp),
+                            .padding(vertical = 7.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = tab.label,
                             fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isSelected) extendedColors.accentPrimary else extendedColors.textSecondary
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -164,13 +145,14 @@ fun OperatorAnalyticsCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Multi-segment Proportional Progress Bar
+            // Multi-segment capsule bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(14.dp)
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(extendedColors.subCardBackground)
+                    .clip(CircleShape)
+                    .background(colorScheme.surfaceContainerHighest),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 sortedList.forEachIndexed { index, op ->
                     val pct = when (selectedTab) {
@@ -178,13 +160,13 @@ fun OperatorAnalyticsCard(
                         OperatorMetricTab.SESSIONS -> op.countPercentage
                         OperatorMetricTab.COST -> op.costPercentage
                     }
-                    if (pct > 0.5) {
-                        val color = OPERATOR_PALETTE[index % OPERATOR_PALETTE.size]
+                    if (pct > 0.8) {
                         Box(
                             modifier = Modifier
-                                .weight(pct.toFloat().coerceAtLeast(0.1f))
-                                .height(14.dp)
-                                .background(color)
+                                .weight(pct.toFloat())
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .background(OPERATOR_PALETTE[index % OPERATOR_PALETTE.size])
                         )
                     }
                 }
@@ -192,11 +174,7 @@ fun OperatorAnalyticsCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Operator Items List
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 displayList.forEachIndexed { index, op ->
                     val color = OPERATOR_PALETTE[index % OPERATOR_PALETTE.size]
                     val pct = when (selectedTab) {
@@ -204,174 +182,99 @@ fun OperatorAnalyticsCard(
                         OperatorMetricTab.SESSIONS -> op.countPercentage
                         OperatorMetricTab.COST -> op.costPercentage
                     }
+                    val metricSummary = when (selectedTab) {
+                        OperatorMetricTab.ENERGY -> "${CalculationUtils.formatNumber(op.totalChargedKwh, 1)} kWh"
+                        OperatorMetricTab.SESSIONS -> "${op.sessionCount} 次 (DC ${op.dcCount} / AC ${op.acCount})"
+                        OperatorMetricTab.COST -> "$currencyUnit ${CalculationUtils.formatCurrency(op.totalCost)}"
+                    }
 
-                    OperatorRowItem(
-                        rank = index + 1,
-                        stat = op,
-                        percentage = pct,
-                        color = color,
-                        selectedTab = selectedTab,
-                        currencyUnit = currencyUnit
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = colorScheme.surfaceContainer,
+                        onClick = { onOperatorClick(op.operatorName) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(color)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = op.operatorName,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "$metricSummary · 均 ${CalculationUtils.formatNumber(op.avgCostPerKwh, 1)}/度",
+                                        fontSize = 12.sp,
+                                        color = colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TabularFontFeature)
+                                    )
+                                }
+                            }
+
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "${CalculationUtils.formatNumber(pct, 1)}%",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = color,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TabularFontFeature)
+                                )
+                                Spacer(modifier = Modifier.width(2.dp))
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = "篩選",
+                                    tint = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            // Expand / Collapse button if > 3 operators
-            if (sortedList.size > 3) {
+            if (sortedList.size > 4) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(CircleShape)
                         .clickable { isExpanded = !isExpanded }
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isExpanded) "收起詳細列表" else "展開其餘 ${sortedList.size - 3} 家營運商",
+                        text = if (isExpanded) "收起列表" else "展開其餘 ${sortedList.size - 4} 家營運商",
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = extendedColors.accentPrimary
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.primary
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
                         imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = "Expand",
-                        tint = extendedColors.accentPrimary,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun OperatorRowItem(
-    rank: Int,
-    stat: OperatorStats,
-    percentage: Double,
-    color: Color,
-    selectedTab: OperatorMetricTab,
-    currencyUnit: String
-) {
-    val extendedColors = LocalExtendedColors.current
-    val isHome = stat.operatorName.contains("家") || stat.operatorName.contains("自")
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(extendedColors.subCardBackground)
-            .padding(10.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                // Rank Circle
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(color.copy(alpha = 0.2f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "$rank",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = color
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Icon(
-                    imageVector = if (isHome) Icons.Default.Home else Icons.Default.ElectricBolt,
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.size(16.dp)
-                )
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Text(
-                    text = stat.operatorName,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = extendedColors.textPrimary
-                )
-            }
-
-            // Percentage Badge
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(color.copy(alpha = 0.15f))
-                    .padding(horizontal = 7.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = "${CalculationUtils.formatNumber(percentage, 1)}%",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = color
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Progress bar
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(5.dp)
-                .clip(RoundedCornerShape(2.5.dp))
-                .background(color.copy(alpha = 0.15f))
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth((percentage / 100.0).toFloat().coerceIn(0.02f, 1f))
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(2.5.dp))
-                    .background(color)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // 3-Metric Summary
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "⚡ ${CalculationUtils.formatNumber(stat.totalChargedKwh, 1)} kWh",
-                fontSize = 11.sp,
-                fontWeight = if (selectedTab == OperatorMetricTab.ENERGY) FontWeight.Bold else FontWeight.Normal,
-                color = if (selectedTab == OperatorMetricTab.ENERGY) extendedColors.accentPrimary else extendedColors.textSecondary
-            )
-
-            Text(
-                text = "🔄 ${stat.sessionCount} 次 (DC:${stat.dcCount} / AC:${stat.acCount})",
-                fontSize = 11.sp,
-                fontWeight = if (selectedTab == OperatorMetricTab.SESSIONS) FontWeight.Bold else FontWeight.Normal,
-                color = if (selectedTab == OperatorMetricTab.SESSIONS) extendedColors.accentPrimary else extendedColors.textSecondary
-            )
-
-            Text(
-                text = "💰 $currencyUnit ${CalculationUtils.formatCurrency(stat.totalCost)} (${CalculationUtils.formatNumber(stat.avgCostPerKwh, 1)}/度)",
-                fontSize = 11.sp,
-                fontWeight = if (selectedTab == OperatorMetricTab.COST) FontWeight.Bold else FontWeight.Normal,
-                color = if (selectedTab == OperatorMetricTab.COST) extendedColors.costOrange else extendedColors.textSecondary
-            )
         }
     }
 }

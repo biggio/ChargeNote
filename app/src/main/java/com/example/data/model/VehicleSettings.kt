@@ -25,6 +25,7 @@ enum class AccentTheme(val displayName: String, val primaryHex: Long, val second
 }
 
 data class AppThemeConfig(
-    val themeMode: ThemeMode = ThemeMode.LIGHT,
-    val accentTheme: AccentTheme = AccentTheme.GEOMETRIC_TEAL
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val accentTheme: AccentTheme = AccentTheme.TECH_BLUE,
+    val useDynamicColor: Boolean = true
 )

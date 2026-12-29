@@ -1,14 +1,22 @@
 package com.example.ui.theme
 
+import android.app.Activity
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import com.example.data.model.AccentTheme
 import com.example.data.model.AppThemeConfig
 import com.example.data.model.ThemeMode
@@ -33,23 +41,79 @@ data class ExtendedColors(
 
 val LocalExtendedColors = compositionLocalOf {
     ExtendedColors(
-        cardBackground = GeometricSurfaceLight,
-        cardBorder = GeometricCardBorderLight,
-        subCardBackground = GeometricSubCardLight,
-        heroBackground = GeometricHeroBgLight,
-        heroText = GeometricHeroTextLight,
-        heroSubCardBg = Color.White.copy(alpha = 0.5f),
-        accentPrimary = GeometricTeal,
-        accentSecondary = GeometricTealBright,
-        textPrimary = TextPrimaryLight,
-        textSecondary = TextSecondaryLight,
-        textMuted = TextMutedLight,
-        dcColor = ChargeDCColor,
+        cardBackground = BlueLightPalette.surfaceContainerLow,
+        cardBorder = BlueLightPalette.outlineVariant,
+        subCardBackground = BlueLightPalette.surfaceContainer,
+        heroBackground = BlueLightPalette.primaryContainer,
+        heroText = BlueLightPalette.onPrimaryContainer,
+        heroSubCardBg = Color.White.copy(alpha = 0.55f),
+        accentPrimary = BlueLightPalette.primary,
+        accentSecondary = BlueLightPalette.secondary,
+        textPrimary = BlueLightPalette.onSurface,
+        textSecondary = BlueLightPalette.onSurfaceVariant,
+        textMuted = BlueLightPalette.onSurfaceVariant.copy(alpha = 0.72f),
+        dcColor = BlueLightPalette.primary,
         acColor = ChargeACColor,
         costOrange = CostOrange,
-        rangeCyan = RangeCyan
+        rangeCyan = BlueLightPalette.primary
     )
 }
+
+private fun M3TonalPalette.toLightColorScheme(): ColorScheme = lightColorScheme(
+    primary = primary,
+    onPrimary = onPrimary,
+    primaryContainer = primaryContainer,
+    onPrimaryContainer = onPrimaryContainer,
+    secondary = secondary,
+    onSecondary = onSecondary,
+    secondaryContainer = secondaryContainer,
+    onSecondaryContainer = onSecondaryContainer,
+    tertiary = tertiary,
+    onTertiary = onTertiary,
+    tertiaryContainer = tertiaryContainer,
+    onTertiaryContainer = onTertiaryContainer,
+    background = surface,
+    onBackground = onSurface,
+    surface = surface,
+    onSurface = onSurface,
+    surfaceVariant = surfaceContainerHigh,
+    onSurfaceVariant = onSurfaceVariant,
+    surfaceContainerLowest = surfaceContainerLowest,
+    surfaceContainerLow = surfaceContainerLow,
+    surfaceContainer = surfaceContainer,
+    surfaceContainerHigh = surfaceContainerHigh,
+    surfaceContainerHighest = surfaceContainerHighest,
+    outline = outline,
+    outlineVariant = outlineVariant
+)
+
+private fun M3TonalPalette.toDarkColorScheme(): ColorScheme = darkColorScheme(
+    primary = primary,
+    onPrimary = onPrimary,
+    primaryContainer = primaryContainer,
+    onPrimaryContainer = onPrimaryContainer,
+    secondary = secondary,
+    onSecondary = onSecondary,
+    secondaryContainer = secondaryContainer,
+    onSecondaryContainer = onSecondaryContainer,
+    tertiary = tertiary,
+    onTertiary = onTertiary,
+    tertiaryContainer = tertiaryContainer,
+    onTertiaryContainer = onTertiaryContainer,
+    background = surface,
+    onBackground = onSurface,
+    surface = surface,
+    onSurface = onSurface,
+    surfaceVariant = surfaceContainerHigh,
+    onSurfaceVariant = onSurfaceVariant,
+    surfaceContainerLowest = surfaceContainerLowest,
+    surfaceContainerLow = surfaceContainerLow,
+    surfaceContainer = surfaceContainer,
+    surfaceContainerHigh = surfaceContainerHigh,
+    surfaceContainerHighest = surfaceContainerHighest,
+    outline = outline,
+    outlineVariant = outlineVariant
+)
 
 @Composable
 fun EVAppTheme(
@@ -62,82 +126,50 @@ fun EVAppTheme(
         ThemeMode.DARK -> true
     }
 
-    val (primaryColor, secondaryColor) = when (themeConfig.accentTheme) {
-        AccentTheme.GEOMETRIC_TEAL -> Pair(GeometricTeal, GeometricTealBright)
-        AccentTheme.TECH_BLUE -> Pair(ElectricBlue, ElectricBlueBright)
-        AccentTheme.ECO_MINT -> Pair(EcoMint, EcoMintBright)
-        AccentTheme.AMBER_SUNSET -> Pair(AmberSunset, AmberSunsetBright)
-        AccentTheme.NEON_VIOLET -> Pair(NeonViolet, NeonVioletBright)
-        AccentTheme.GRAPHITE_DARK -> Pair(GraphiteDark, GraphiteBright)
+    val context = LocalContext.current
+    val colorScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && themeConfig.useDynamicColor) {
+        if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        val palette = when (themeConfig.accentTheme) {
+            AccentTheme.GEOMETRIC_TEAL -> if (isDark) TealDarkPalette else TealLightPalette
+            AccentTheme.TECH_BLUE -> if (isDark) BlueDarkPalette else BlueLightPalette
+            AccentTheme.ECO_MINT -> if (isDark) MintDarkPalette else MintLightPalette
+            AccentTheme.AMBER_SUNSET -> if (isDark) AmberDarkPalette else AmberLightPalette
+            AccentTheme.NEON_VIOLET -> if (isDark) VioletDarkPalette else VioletLightPalette
+            AccentTheme.GRAPHITE_DARK -> if (isDark) GraphiteDarkPalette else GraphiteLightPalette
+        }
+        if (isDark) palette.toDarkColorScheme() else palette.toLightColorScheme()
     }
 
-    val colorScheme = if (isDark) {
-        darkColorScheme(
-            primary = primaryColor,
-            onPrimary = Color.White,
-            secondary = secondaryColor,
-            onSecondary = Color.Black,
-            tertiary = secondaryColor,
-            background = GeometricBgDark,
-            onBackground = TextPrimaryDark,
-            surface = GeometricSurfaceDark,
-            onSurface = TextPrimaryDark,
-            surfaceVariant = GeometricCardDark,
-            onSurfaceVariant = TextSecondaryDark
-        )
-    } else {
-        lightColorScheme(
-            primary = primaryColor,
-            onPrimary = Color.White,
-            secondary = secondaryColor,
-            onSecondary = Color.White,
-            tertiary = primaryColor,
-            background = GeometricBgLight,
-            onBackground = TextPrimaryLight,
-            surface = GeometricSurfaceLight,
-            onSurface = TextPrimaryLight,
-            surfaceVariant = GeometricSubCardLight,
-            onSurfaceVariant = TextSecondaryLight
-        )
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
+            }
+        }
     }
 
-    val extendedColors = if (isDark) {
-        ExtendedColors(
-            cardBackground = GeometricCardDark,
-            cardBorder = GeometricCardBorderDark,
-            subCardBackground = GeometricSubCardDark,
-            heroBackground = GeometricHeroBgDark,
-            heroText = GeometricHeroTextDark,
-            heroSubCardBg = Color.White.copy(alpha = 0.1f),
-            accentPrimary = primaryColor,
-            accentSecondary = secondaryColor,
-            textPrimary = TextPrimaryDark,
-            textSecondary = TextSecondaryDark,
-            textMuted = TextMutedDark,
-            dcColor = ChargeDCColor,
-            acColor = ChargeACColor,
-            costOrange = CostOrange,
-            rangeCyan = secondaryColor
-        )
-    } else {
-        ExtendedColors(
-            cardBackground = GeometricSurfaceLight,
-            cardBorder = GeometricCardBorderLight,
-            subCardBackground = GeometricSubCardLight,
-            heroBackground = GeometricHeroBgLight,
-            heroText = GeometricHeroTextLight,
-            heroSubCardBg = Color.White.copy(alpha = 0.5f),
-            accentPrimary = primaryColor,
-            accentSecondary = secondaryColor,
-            textPrimary = TextPrimaryLight,
-            textSecondary = TextSecondaryLight,
-            textMuted = TextMutedLight,
-            dcColor = ChargeDCColor,
-            acColor = ChargeACColor,
-            costOrange = CostOrange,
-            rangeCyan = RangeCyan
-        )
-    }
+    val extendedColors = ExtendedColors(
+        cardBackground = colorScheme.surfaceContainerLow,
+        cardBorder = colorScheme.outlineVariant,
+        subCardBackground = colorScheme.surfaceContainer,
+        heroBackground = colorScheme.primaryContainer,
+        heroText = colorScheme.onPrimaryContainer,
+        heroSubCardBg = colorScheme.surface.copy(alpha = if (isDark) 0.16f else 0.55f),
+        accentPrimary = colorScheme.primary,
+        accentSecondary = if (isDark) colorScheme.primary else colorScheme.secondary,
+        textPrimary = colorScheme.onSurface,
+        textSecondary = colorScheme.onSurfaceVariant,
+        textMuted = colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+        dcColor = colorScheme.primary,
+        acColor = if (isDark) ChargeACColorDark else ChargeACColor,
+        costOrange = if (isDark) CostOrangeDark else CostOrange,
+        rangeCyan = colorScheme.primary
+    )
 
     CompositionLocalProvider(LocalExtendedColors provides extendedColors) {
         MaterialTheme(

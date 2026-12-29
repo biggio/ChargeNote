@@ -120,17 +120,19 @@ class SettingsRepository(context: Context) {
     }
 
     private fun loadThemeConfig(): AppThemeConfig {
-        val modeStr = prefs.getString("theme_mode", ThemeMode.DARK.name) ?: ThemeMode.DARK.name
+        val modeStr = prefs.getString("theme_mode", ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name
         val accentStr = prefs.getString("accent_theme", AccentTheme.TECH_BLUE.name) ?: AccentTheme.TECH_BLUE.name
-        val mode = try { ThemeMode.valueOf(modeStr) } catch (e: Exception) { ThemeMode.DARK }
+        val useDynamic = prefs.getBoolean("use_dynamic_color", true)
+        val mode = try { ThemeMode.valueOf(modeStr) } catch (e: Exception) { ThemeMode.SYSTEM }
         val accent = try { AccentTheme.valueOf(accentStr) } catch (e: Exception) { AccentTheme.TECH_BLUE }
-        return AppThemeConfig(themeMode = mode, accentTheme = accent)
+        return AppThemeConfig(themeMode = mode, accentTheme = accent, useDynamicColor = useDynamic)
     }
 
     fun saveThemeConfig(config: AppThemeConfig) {
         prefs.edit()
             .putString("theme_mode", config.themeMode.name)
             .putString("accent_theme", config.accentTheme.name)
+            .putBoolean("use_dynamic_color", config.useDynamicColor)
             .apply()
         _themeConfig.value = config
     }

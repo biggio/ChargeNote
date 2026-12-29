@@ -38,6 +38,14 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+data class MonthSummary(
+    val periodLabel: String,
+    val totalCost: Double,
+    val totalKwh: Double,
+    val totalDistanceKm: Double,
+    val sessionCount: Int
+)
+
 sealed interface AppUpdateUiState {
     object Idle : AppUpdateUiState
     object Checking : AppUpdateUiState
@@ -93,6 +101,9 @@ class EVViewModel(application: Application) : AndroidViewModel(application) {
     private val _historyFilter = MutableStateFlow("ALL") // "ALL", "DC", "AC", "HOME"
     val historyFilter: StateFlow<String> = _historyFilter.asStateFlow()
 
+    private val _operatorFilter = MutableStateFlow<String?>(null)
+    val operatorFilter: StateFlow<String?> = _operatorFilter.asStateFlow()
+
     private val _operatorMetricTab = MutableStateFlow(OperatorMetricTab.ENERGY)
     val operatorMetricTab: StateFlow<OperatorMetricTab> = _operatorMetricTab.asStateFlow()
 
@@ -103,6 +114,37 @@ class EVViewModel(application: Application) : AndroidViewModel(application) {
     ) { recs, settings ->
         CalculationUtils.computeRecordIntervals(recs, settings.usableBatteryKwh)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    // Latest Month Summary (for Home Bento highlight card)
+    val latestMonthSummary: StateFlow<MonthSummary> = combine(
+        recordsAsc,
+        recordIntervalMap
+    ) { recs, intervals ->
+        if (recs.isEmpty()) {
+            MonthSummary("本月", 0.0, 0.0, 0.0, 0)
+        } else {
+            val cal = java.util.Calendar.getInstance()
+            cal.timeInMillis = recs.last().timestamp
+            val targetYear = cal.get(java.util.Calendar.YEAR)
+            val targetMonth = cal.get(java.util.Calendar.MONTH)
+            val monthRecs = recs.filter { r ->
+                cal.timeInMillis = r.timestamp
+                cal.get(java.util.Calendar.YEAR) == targetYear && cal.get(java.util.Calendar.MONTH) == targetMonth
+            }
+            val dist = monthRecs.sumOf { intervals[it.id]?.deltaKm ?: 0.0 }
+            MonthSummary(
+                periodLabel = "${targetMonth + 1}月",
+                totalCost = monthRecs.sumOf { it.cost },
+                totalKwh = monthRecs.sumOf { it.energyKwh },
+                totalDistanceKm = dist,
+                sessionCount = monthRecs.size
+            )
+        }
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        MonthSummary("本月", 0.0, 0.0, 0.0, 0)
+    )
 
     // Overall Metrics
     val overallMetrics: StateFlow<OverallMetrics> = combine(
@@ -179,6 +221,14 @@ class EVViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setHistoryFilter(filter: String) {
         _historyFilter.value = filter
+        _operatorFilter.value = null
+    }
+
+    fun setOperatorFilter(operator: String?) {
+        _operatorFilter.value = operator
+        if (operator != null) {
+            _historyFilter.value = "ALL"
+        }
     }
 
     fun insertRecord(record: ChargingRecord) {

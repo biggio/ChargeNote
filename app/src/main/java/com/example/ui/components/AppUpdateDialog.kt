@@ -28,6 +28,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +53,7 @@ fun AppUpdateDialog(
     modifier: Modifier = Modifier
 ) {
     val extendedColors = LocalExtendedColors.current
+    val colorScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val updateState by viewModel.updateUiState.collectAsState()
 
@@ -63,8 +65,8 @@ fun AppUpdateDialog(
         is AppUpdateUiState.Checking -> {
             AlertDialog(
                 onDismissRequest = { viewModel.dismissUpdateDialog() },
-                containerColor = extendedColors.cardBackground,
-                shape = RoundedCornerShape(24.dp),
+                containerColor = colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(28.dp),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(
@@ -104,8 +106,8 @@ fun AppUpdateDialog(
 
             AlertDialog(
                 onDismissRequest = { viewModel.dismissUpdateDialog() },
-                containerColor = extendedColors.cardBackground,
-                shape = RoundedCornerShape(24.dp),
+                containerColor = colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(28.dp),
                 icon = {
                     Box(
                         modifier = Modifier
@@ -265,8 +267,8 @@ fun AppUpdateDialog(
         is AppUpdateUiState.ReadyToInstall -> {
             AlertDialog(
                 onDismissRequest = { viewModel.dismissUpdateDialog() },
-                containerColor = extendedColors.cardBackground,
-                shape = RoundedCornerShape(24.dp),
+                containerColor = colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(28.dp),
                 icon = {
                     Box(
                         modifier = Modifier
@@ -321,8 +323,8 @@ fun AppUpdateDialog(
         is AppUpdateUiState.UpToDate -> {
             AlertDialog(
                 onDismissRequest = { viewModel.dismissUpdateDialog() },
-                containerColor = extendedColors.cardBackground,
-                shape = RoundedCornerShape(24.dp),
+                containerColor = colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(28.dp),
                 icon = {
                     Box(
                         modifier = Modifier
@@ -365,8 +367,8 @@ fun AppUpdateDialog(
         is AppUpdateUiState.Error -> {
             AlertDialog(
                 onDismissRequest = { viewModel.dismissUpdateDialog() },
-                containerColor = extendedColors.cardBackground,
-                shape = RoundedCornerShape(24.dp),
+                containerColor = colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(28.dp),
                 icon = {
                     Box(
                         modifier = Modifier
