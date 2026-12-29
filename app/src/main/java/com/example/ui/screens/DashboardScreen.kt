@@ -571,6 +571,7 @@ fun DashboardScreen(
     if (showAddDialog) {
         AddEditRecordDialog(
             latestOdometer = latestRecord?.odometerKm ?: 0.0,
+            latestRecordTimestamp = latestRecord?.timestamp ?: 0L,
             viewModel = viewModel,
             onDismiss = { showAddDialog = false },
             onSave = { newRecord ->

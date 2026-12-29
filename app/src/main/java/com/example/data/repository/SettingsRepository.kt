@@ -88,6 +88,14 @@ class SettingsRepository(context: Context) {
         _lastUpdateCheckTime.value = timestamp
     }
 
+    fun hasInitializedSampleData(): Boolean {
+        return prefs.getBoolean("has_initialized_sample_data", false)
+    }
+
+    fun markSampleDataInitialized() {
+        prefs.edit().putBoolean("has_initialized_sample_data", true).apply()
+    }
+
     private fun loadVehicleSettings(): VehicleSettings {
         return VehicleSettings(
             vehicleName = prefs.getString("vehicle_name", "Luxgen N7 亮點版7人") ?: "Luxgen N7 亮點版7人",

@@ -21,5 +21,6 @@ data class ChargingRecord(
     val skipEfficiencyCalc: Boolean = false,
     val notes: String = "",
     val syncId: String = java.util.UUID.randomUUID().toString(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false
 )

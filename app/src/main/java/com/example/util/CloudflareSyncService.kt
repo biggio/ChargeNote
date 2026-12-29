@@ -122,6 +122,7 @@ object CloudflareSyncService {
                 obj.put("skip_efficiency_calc", if (r.skipEfficiencyCalc) 1 else 0)
                 obj.put("notes", r.notes)
                 obj.put("updated_at", r.updatedAt)
+                obj.put("is_deleted", if (r.isDeleted) 1 else 0)
                 recordsArray.put(obj)
             }
             root.put("records", recordsArray)
@@ -172,10 +173,17 @@ object CloudflareSyncService {
                             longitude = if (item.has("longitude") && !item.isNull("longitude")) item.getDouble("longitude") else null,
                             skipEfficiencyCalc = item.optInt("skip_efficiency_calc", 0) == 1,
                             notes = item.optString("notes", ""),
-                            updatedAt = item.optLong("updated_at", System.currentTimeMillis())
+                            updatedAt = item.optLong("updated_at", System.currentTimeMillis()),
+                            isDeleted = item.optInt("is_deleted", 0) == 1
                         )
                     )
                 }
+            }
+
+            val message = if (localRecords.isEmpty()) {
+                "同步完成！無本地變更需上傳，從雲端同步 ${downloadedList.size} 筆變更。"
+            } else {
+                "同步完成！上傳 ${localRecords.size} 筆，從雲端同步 ${downloadedList.size} 筆變更。"
             }
 
             Result.success(
@@ -184,7 +192,7 @@ object CloudflareSyncService {
                     uploadedCount = localRecords.size,
                     downloadedRecords = downloadedList,
                     serverTimestamp = serverTimestamp,
-                    message = "同步完成！上傳 ${localRecords.size} 筆，從雲端同步 ${downloadedList.size} 筆變更。"
+                    message = message
                 )
             )
         } catch (e: Exception) {
@@ -224,6 +232,8 @@ object CloudflareSyncService {
 
             for (i in 0 until recordsJson.length()) {
                 val item = recordsJson.getJSONObject(i)
+                val isDeleted = item.optInt("is_deleted", 0) == 1
+                if (isDeleted) continue
                 val sId = item.optString("sync_id", java.util.UUID.randomUUID().toString())
                 resultList.add(
                     ChargingRecord(
@@ -242,7 +252,8 @@ object CloudflareSyncService {
                         longitude = if (item.has("longitude") && !item.isNull("longitude")) item.getDouble("longitude") else null,
                         skipEfficiencyCalc = item.optInt("skip_efficiency_calc", 0) == 1,
                         notes = item.optString("notes", ""),
-                        updatedAt = item.optLong("updated_at", System.currentTimeMillis())
+                        updatedAt = item.optLong("updated_at", System.currentTimeMillis()),
+                        isDeleted = false
                     )
                 )
             }

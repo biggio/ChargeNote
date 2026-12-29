@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.Location
-import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -78,7 +77,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -88,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.example.data.model.ChargingRecord
 import com.example.data.repository.SettingsRepository
 import com.example.ui.theme.LocalExtendedColors
@@ -96,10 +95,12 @@ import com.example.util.CalculationUtils
 import com.example.util.GeminiRecognitionService
 import com.example.util.ImageUtils
 import com.example.util.MapUtils
+import com.example.util.RecognizedChargingInfo
 import com.google.android.gms.location.LocationServices
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.Calendar
 import java.util.Locale
 
@@ -108,6 +109,7 @@ import java.util.Locale
 fun AddEditRecordDialog(
     initialRecord: ChargingRecord? = null,
     latestOdometer: Double = 0.0,
+    latestRecordTimestamp: Long = 0L,
     viewModel: EVViewModel? = null,
     onDismiss: () -> Unit,
     onSave: (ChargingRecord) -> Unit
@@ -170,54 +172,90 @@ fun AddEditRecordDialog(
     var notes by remember { mutableStateOf(initialRecord?.notes ?: "") }
     var isLocating by remember { mutableStateOf(false) }
 
-    var odometerHasFocused by remember { mutableStateOf(false) }
-    var energyHasFocused by remember { mutableStateOf(false) }
-    var costHasFocused by remember { mutableStateOf(false) }
+    var odometerError by remember { mutableStateOf<String?>(null) }
+    var energyError by remember { mutableStateOf<String?>(null) }
+    var costError by remember { mutableStateOf<String?>(null) }
+
+    var pendingPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingPhotoFile by remember { mutableStateOf<File?>(null) }
+
+    fun applyRecognizedInfo(info: RecognizedChargingInfo) {
+        if (info.energyKwh != null) {
+            energyText = info.energyKwh.toString()
+            energyError = null
+        }
+        if (info.cost != null) {
+            costText = if (info.cost % 1.0 == 0.0) info.cost.toInt().toString() else info.cost.toString()
+            costError = null
+        }
+        if (info.operator != null) {
+            val matched = availableOperators.find { it.equals(info.operator, ignoreCase = true) }
+            if (matched != null) {
+                operator = matched
+                customOperatorText = ""
+            } else {
+                operator = "其他"
+                customOperatorText = info.operator
+            }
+        }
+        if (info.chargeType != null) chargeType = info.chargeType
+        if (info.startSocPercent != null) startSocPercentText = info.startSocPercent.toString()
+        if (info.endSocPercent != null) socPercent = info.endSocPercent
+        if (info.locationName != null) locationName = info.locationName
+        if (info.odometerKm != null) {
+            odometerText = if (info.odometerKm % 1.0 == 0.0) info.odometerKm.toInt().toString() else info.odometerKm.toString()
+            odometerError = null
+        }
+        if (info.timestampMillis != null) {
+            timestamp = info.timestampMillis
+            odometerError = null
+        }
+        if (!info.notes.isNullOrBlank()) {
+            notes = if (notes.isBlank()) info.notes else "$notes\n${info.notes}"
+        }
+        recognitionSuccessMessage = info.rawSummary
+    }
 
     val takePhotoLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicturePreview()
-    ) { previewBitmap: Bitmap? ->
-        if (previewBitmap != null) {
+        contract = ActivityResultContracts.TakePicture()
+    ) { success: Boolean ->
+        val photoUri = pendingPhotoUri
+        val photoFile = pendingPhotoFile
+        pendingPhotoUri = null
+        pendingPhotoFile = null
+
+        if (success && photoUri != null) {
             scope.launch {
                 isRecognizing = true
                 recognitionSuccessMessage = null
                 recognitionErrorMessage = null
-                val processed = ImageUtils.processBitmap(previewBitmap, 1280)
-                val result = if (viewModel != null) {
-                    viewModel.recognizeChargingImage(processed)
-                } else {
-                    GeminiRecognitionService.recognizeImage(processed, "")
-                }
-                isRecognizing = false
-                result.fold(
-                    onSuccess = { info ->
-                        if (info.energyKwh != null) energyText = info.energyKwh.toString()
-                        if (info.cost != null) costText = if (info.cost % 1.0 == 0.0) info.cost.toInt().toString() else info.cost.toString()
-                        if (info.operator != null) {
-                            val matched = availableOperators.find { it.equals(info.operator, ignoreCase = true) }
-                            if (matched != null) {
-                                operator = matched
-                                customOperatorText = ""
-                            } else {
-                                operator = "其他"
-                                customOperatorText = info.operator
-                            }
-                        }
-                        if (info.chargeType != null) chargeType = info.chargeType
-                        if (info.startSocPercent != null) startSocPercentText = info.startSocPercent.toString()
-                        if (info.endSocPercent != null) socPercent = info.endSocPercent
-                        if (info.locationName != null) locationName = info.locationName
-                        if (info.odometerKm != null) odometerText = if (info.odometerKm % 1.0 == 0.0) info.odometerKm.toInt().toString() else info.odometerKm.toString()
-                        if (!info.notes.isNullOrBlank()) {
-                            notes = if (notes.isBlank()) info.notes else "$notes\n${info.notes}"
-                        }
-                        recognitionSuccessMessage = info.rawSummary
-                    },
-                    onFailure = { err ->
-                        recognitionErrorMessage = err.localizedMessage ?: "辨識失敗，請檢查網路或 API Key"
+                try {
+                    val (processedBitmap, err) = withContext(Dispatchers.IO) {
+                        ImageUtils.processImageUri(context, photoUri, 1280)
                     }
-                )
+                    if (processedBitmap == null) {
+                        isRecognizing = false
+                        recognitionErrorMessage = err ?: "無法讀取拍攝的照片"
+                        return@launch
+                    }
+                    val result = if (viewModel != null) {
+                        viewModel.recognizeChargingImage(processedBitmap)
+                    } else {
+                        GeminiRecognitionService.recognizeImage(processedBitmap, "")
+                    }
+                    isRecognizing = false
+                    result.fold(
+                        onSuccess = { info -> applyRecognizedInfo(info) },
+                        onFailure = { error ->
+                            recognitionErrorMessage = error.localizedMessage ?: "辨識失敗，請檢查網路或 API Key"
+                        }
+                    )
+                } finally {
+                    photoFile?.delete()
+                }
             }
+        } else {
+            photoFile?.delete()
         }
     }
 
@@ -229,7 +267,9 @@ fun AddEditRecordDialog(
                 isRecognizing = true
                 recognitionSuccessMessage = null
                 recognitionErrorMessage = null
-                val (processedBitmap, err) = ImageUtils.processImageUri(context, uri, 1280)
+                val (processedBitmap, err) = withContext(Dispatchers.IO) {
+                    ImageUtils.processImageUri(context, uri, 1280)
+                }
                 if (processedBitmap == null) {
                     isRecognizing = false
                     recognitionErrorMessage = err ?: "無法讀取選取的圖片"
@@ -242,31 +282,9 @@ fun AddEditRecordDialog(
                 }
                 isRecognizing = false
                 result.fold(
-                    onSuccess = { info ->
-                        if (info.energyKwh != null) energyText = info.energyKwh.toString()
-                        if (info.cost != null) costText = if (info.cost % 1.0 == 0.0) info.cost.toInt().toString() else info.cost.toString()
-                        if (info.operator != null) {
-                            val matched = availableOperators.find { it.equals(info.operator, ignoreCase = true) }
-                            if (matched != null) {
-                                operator = matched
-                                customOperatorText = ""
-                            } else {
-                                operator = "其他"
-                                customOperatorText = info.operator
-                            }
-                        }
-                        if (info.chargeType != null) chargeType = info.chargeType
-                        if (info.startSocPercent != null) startSocPercentText = info.startSocPercent.toString()
-                        if (info.endSocPercent != null) socPercent = info.endSocPercent
-                        if (info.locationName != null) locationName = info.locationName
-                        if (info.odometerKm != null) odometerText = if (info.odometerKm % 1.0 == 0.0) info.odometerKm.toInt().toString() else info.odometerKm.toString()
-                        if (!info.notes.isNullOrBlank()) {
-                            notes = if (notes.isBlank()) info.notes else "$notes\n${info.notes}"
-                        }
-                        recognitionSuccessMessage = info.rawSummary
-                    },
-                    onFailure = { err ->
-                        recognitionErrorMessage = err.localizedMessage ?: "辨識失敗，請檢查網路或 API Key"
+                    onSuccess = { info -> applyRecognizedInfo(info) },
+                    onFailure = { error ->
+                        recognitionErrorMessage = error.localizedMessage ?: "辨識失敗，請檢查網路或 API Key"
                     }
                 )
             }
@@ -421,7 +439,23 @@ fun AddEditRecordDialog(
                                     if (!hasApiKey) {
                                         recognitionErrorMessage = "尚未設定 Gemini API Key！請先至「設定」頁面輸入您的個人 Google AI Studio API Key。"
                                     } else {
-                                        takePhotoLauncher.launch(null)
+                                        try {
+                                            val photoDir = File(context.cacheDir, "camera_captures").apply { mkdirs() }
+                                            val photoFile = File(photoDir, "capture_${System.currentTimeMillis()}.jpg")
+                                            val uri = FileProvider.getUriForFile(
+                                                context,
+                                                "${context.packageName}.fileprovider",
+                                                photoFile
+                                            )
+                                            pendingPhotoFile = photoFile
+                                            pendingPhotoUri = uri
+                                            takePhotoLauncher.launch(uri)
+                                        } catch (e: Exception) {
+                                            pendingPhotoFile?.delete()
+                                            pendingPhotoFile = null
+                                            pendingPhotoUri = null
+                                            recognitionErrorMessage = "無法啟動相機：${e.localizedMessage ?: "請確認裝置支援相機功能"}"
+                                        }
                                     }
                                 },
                                 enabled = !isRecognizing,
@@ -523,7 +557,10 @@ fun AddEditRecordDialog(
                         color = extendedColors.accentPrimary,
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .clickable { timestamp = System.currentTimeMillis() }
+                            .clickable {
+                                timestamp = System.currentTimeMillis()
+                                odometerError = null
+                            }
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
@@ -556,6 +593,7 @@ fun AddEditRecordDialog(
                                         cal.set(Calendar.MONTH, month)
                                         cal.set(Calendar.DAY_OF_MONTH, dayOfMonth)
                                         timestamp = cal.timeInMillis
+                                        odometerError = null
                                     },
                                     cal.get(Calendar.YEAR),
                                     cal.get(Calendar.MONTH),
@@ -603,6 +641,7 @@ fun AddEditRecordDialog(
                                         cal.set(Calendar.HOUR_OF_DAY, hourOfDay)
                                         cal.set(Calendar.MINUTE, minute)
                                         timestamp = cal.timeInMillis
+                                        odometerError = null
                                     },
                                     cal.get(Calendar.HOUR_OF_DAY),
                                     cal.get(Calendar.MINUTE),
@@ -715,7 +754,10 @@ fun AddEditRecordDialog(
                 // Odometer TextField
                 OutlinedTextField(
                     value = odometerText,
-                    onValueChange = { odometerText = it },
+                    onValueChange = {
+                        odometerText = it
+                        odometerError = null
+                    },
                     label = { Text("儀表總里程 (km)") },
                     placeholder = {
                         Text(
@@ -723,9 +765,14 @@ fun AddEditRecordDialog(
                             else "請輸入總里程 (km)"
                         )
                     },
+                    isError = odometerError != null,
+                    supportingText = odometerError?.let { msg -> { Text(msg, fontSize = 11.sp) } },
                     trailingIcon = {
                         if (odometerText.isNotEmpty()) {
-                            IconButton(onClick = { odometerText = "" }) {
+                            IconButton(onClick = {
+                                odometerText = ""
+                                odometerError = null
+                            }) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = "Clear",
@@ -738,13 +785,7 @@ fun AddEditRecordDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("odometer_input")
-                        .onFocusChanged { focusState ->
-                            if (focusState.isFocused && initialRecord == null && !odometerHasFocused) {
-                                odometerHasFocused = true
-                                odometerText = ""
-                            }
-                        },
+                        .testTag("odometer_input"),
                     shape = RoundedCornerShape(10.dp),
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = extendedColors.subCardBackground,
@@ -763,12 +804,20 @@ fun AddEditRecordDialog(
                 ) {
                     OutlinedTextField(
                         value = energyText,
-                        onValueChange = { energyText = it },
+                        onValueChange = {
+                            energyText = it
+                            energyError = null
+                        },
                         label = { Text("充入度數 (kWh)") },
                         placeholder = { Text("例如 35.0") },
+                        isError = energyError != null,
+                        supportingText = energyError?.let { msg -> { Text(msg, fontSize = 11.sp) } },
                         trailingIcon = {
                             if (energyText.isNotEmpty()) {
-                                IconButton(onClick = { energyText = "" }) {
+                                IconButton(onClick = {
+                                    energyText = ""
+                                    energyError = null
+                                }) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "Clear",
@@ -781,13 +830,7 @@ fun AddEditRecordDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("energy_input")
-                            .onFocusChanged { focusState ->
-                                if (focusState.isFocused && initialRecord == null && !energyHasFocused) {
-                                    energyHasFocused = true
-                                    energyText = ""
-                                }
-                            },
+                            .testTag("energy_input"),
                         shape = RoundedCornerShape(10.dp),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = extendedColors.subCardBackground,
@@ -799,12 +842,20 @@ fun AddEditRecordDialog(
 
                     OutlinedTextField(
                         value = costText,
-                        onValueChange = { costText = it },
+                        onValueChange = {
+                            costText = it
+                            costError = null
+                        },
                         label = { Text("本次費用 (TWD)") },
                         placeholder = { Text("例如 280") },
+                        isError = costError != null,
+                        supportingText = costError?.let { msg -> { Text(msg, fontSize = 11.sp) } },
                         trailingIcon = {
                             if (costText.isNotEmpty()) {
-                                IconButton(onClick = { costText = "" }) {
+                                IconButton(onClick = {
+                                    costText = ""
+                                    costError = null
+                                }) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "Clear",
@@ -817,13 +868,7 @@ fun AddEditRecordDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("cost_input")
-                            .onFocusChanged { focusState ->
-                                if (focusState.isFocused && initialRecord == null && !costHasFocused) {
-                                    costHasFocused = true
-                                    costText = ""
-                                }
-                            },
+                            .testTag("cost_input"),
                         shape = RoundedCornerShape(10.dp),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = extendedColors.subCardBackground,
@@ -1133,9 +1178,26 @@ fun AddEditRecordDialog(
 
                     Button(
                         onClick = {
-                            val odo = odometerText.toDoubleOrNull() ?: 0.0
-                            val energy = energyText.toDoubleOrNull() ?: 0.0
-                            val cost = costText.toDoubleOrNull() ?: 0.0
+                            val odo = odometerText.trim().toDoubleOrNull()
+                            val energy = energyText.trim().toDoubleOrNull()
+                            val cost = if (costText.isBlank()) 0.0 else costText.trim().toDoubleOrNull()
+
+                            odometerError = when {
+                                odo == null || odo <= 0.0 -> "請輸入大於 0 的儀表總里程"
+                                initialRecord == null && latestOdometer > 0.0 && odo < latestOdometer && timestamp >= latestRecordTimestamp ->
+                                    "里程不可低於前次紀錄 (${CalculationUtils.formatNumber(latestOdometer, 1)} km)；若為補登過去紀錄，請先調整上方充電日期"
+                                else -> null
+                            }
+                            energyError = if (energy == null || energy <= 0.0) "請輸入大於 0 的充入度數" else null
+                            costError = if (cost == null || cost < 0.0) "費用不可為負數" else null
+
+                            if (odometerError != null || energyError != null || costError != null) {
+                                return@Button
+                            }
+
+                            val validOdo = odo!!
+                            val validEnergy = energy!!
+                            val validCost = cost!!
                             val startSoc = startSocPercentText.toIntOrNull()
 
                             val finalOperator = if (operator == "其他") {
@@ -1153,9 +1215,9 @@ fun AddEditRecordDialog(
                             val record = ChargingRecord(
                                 id = initialRecord?.id ?: 0,
                                 timestamp = timestamp,
-                                odometerKm = odo,
-                                energyKwh = energy,
-                                cost = cost,
+                                odometerKm = validOdo,
+                                energyKwh = validEnergy,
+                                cost = validCost,
                                 chargeType = chargeType,
                                 operator = finalOperator,
                                 socPercent = socPercent,

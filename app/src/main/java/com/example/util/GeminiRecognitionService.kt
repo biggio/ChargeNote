@@ -9,7 +9,11 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Locale
 import java.util.concurrent.TimeUnit
+
+private class GeminiApiException(val httpCode: Int, message: String) : Exception(message)
 
 data class RecognizedChargingInfo(
     val energyKwh: Double? = null,
@@ -20,6 +24,7 @@ data class RecognizedChargingInfo(
     val endSocPercent: Int? = null,
     val locationName: String? = null,
     val odometerKm: Double? = null,
+    val timestampMillis: Long? = null,
     val notes: String? = null,
     val rawSummary: String = ""
 )
@@ -45,6 +50,7 @@ object GeminiRecognitionService {
   "endSocPercent": 充電後/結束/目前電量百分比(整數 0-100，若找不到填 null),
   "locationName": 充電站點名稱或地點地址(字串，若找不到填 null),
   "odometerKm": 儀表總行駛里程(純數字例如 32540，若找不到填 null),
+  "dateTime": 充電日期與時間(格式 "yyyy-MM-dd HH:mm"，若找不到填 null),
   "notes": 額外補充備註(字串，例如充電時長、平均功率、槍號等，若無則填 "")
 }
 """
@@ -61,8 +67,8 @@ object GeminiRecognitionService {
 
         val base64Image = ImageUtils.toBase64Jpeg(bitmap)
 
-        // Try primary model gemini-3.7-flash, fallback to gemini-3.6-flash and gemini-flash-latest
-        val models = listOf("gemini-3.7-flash", "gemini-3.6-flash", "gemini-flash-latest")
+        // Try primary model gemini-2.5-flash, fallback to gemini-2.0-flash and gemini-flash-latest
+        val models = listOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest")
         var lastException: Exception? = null
 
         for (model in models) {
@@ -72,7 +78,11 @@ object GeminiRecognitionService {
                 if (result.isSuccess) {
                     return@withContext result
                 } else {
-                    lastException = result.exceptionOrNull() as? Exception
+                    val err = result.exceptionOrNull()
+                    if (err is GeminiApiException && err.httpCode in listOf(400, 401, 403, 429)) {
+                        return@withContext Result.failure(err)
+                    }
+                    lastException = err as? Exception
                 }
             } catch (e: Exception) {
                 lastException = e
@@ -121,7 +131,7 @@ object GeminiRecognitionService {
 
             if (!response.isSuccessful) {
                 val errorMsg = parseErrorMessage(response.code, responseBody)
-                return Result.failure(Exception(errorMsg))
+                return Result.failure(GeminiApiException(response.code, errorMsg))
             }
 
             val parsedInfo = parseGeminiResponse(responseBody)
@@ -236,6 +246,11 @@ object GeminiRecognitionService {
             dataJson.optDouble("odometerKm").takeIf { !it.isNaN() && it > 0 }
         } else null
 
+        val dateTimeStr = if (dataJson.has("dateTime") && !dataJson.isNull("dateTime")) {
+            dataJson.optString("dateTime").trim().takeIf { it.isNotBlank() && it != "null" }
+        } else null
+        val timestampMillis = parseDateTimeMillis(dateTimeStr)
+
         val notes = if (dataJson.has("notes") && !dataJson.isNull("notes")) {
             dataJson.optString("notes").trim().takeIf { it.isNotBlank() && it != "null" }
         } else null
@@ -248,6 +263,7 @@ object GeminiRecognitionService {
         if (chargeType != null) summaryParts.add("規格: $chargeType")
         if (endSocPercent != null) summaryParts.add("電量: $endSocPercent%")
         if (odometerKm != null) summaryParts.add("里程: ${odometerKm.toInt()}km")
+        if (timestampMillis != null) summaryParts.add("時間: ${CalculationUtils.formatDate(timestampMillis, "MM/dd HH:mm")}")
 
         val summary = if (summaryParts.isNotEmpty()) {
             "已辨識：${summaryParts.joinToString(" · ")}"
@@ -264,8 +280,31 @@ object GeminiRecognitionService {
             endSocPercent = endSocPercent,
             locationName = locationName,
             odometerKm = odometerKm,
+            timestampMillis = timestampMillis,
             notes = notes,
             rawSummary = summary
         )
+    }
+
+    private fun parseDateTimeMillis(raw: String?): Long? {
+        if (raw.isNullOrBlank()) return null
+        val patterns = listOf(
+            "yyyy-MM-dd HH:mm",
+            "yyyy/MM/dd HH:mm",
+            "yyyy-MM-dd'T'HH:mm:ss",
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy/MM/dd HH:mm:ss"
+        )
+        for (pattern in patterns) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                    isLenient = false
+                }
+                val parsed = sdf.parse(raw)
+                if (parsed != null) return parsed.time
+            } catch (_: Exception) {
+            }
+        }
+        return null
     }
 }

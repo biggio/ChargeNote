@@ -11,14 +11,17 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ChargingRecordDao {
-    @Query("SELECT * FROM charging_records ORDER BY timestamp DESC, odometerKm DESC")
+    @Query("SELECT * FROM charging_records WHERE isDeleted = 0 ORDER BY timestamp DESC, odometerKm DESC")
     fun getAllRecordsFlow(): Flow<List<ChargingRecord>>
 
-    @Query("SELECT * FROM charging_records ORDER BY timestamp ASC, odometerKm ASC")
+    @Query("SELECT * FROM charging_records WHERE isDeleted = 0 ORDER BY timestamp ASC, odometerKm ASC")
     fun getAllRecordsAscFlow(): Flow<List<ChargingRecord>>
 
-    @Query("SELECT * FROM charging_records ORDER BY timestamp DESC, odometerKm DESC")
+    @Query("SELECT * FROM charging_records WHERE isDeleted = 0 ORDER BY timestamp DESC, odometerKm DESC")
     suspend fun getAllRecords(): List<ChargingRecord>
+
+    @Query("SELECT * FROM charging_records ORDER BY updatedAt ASC")
+    suspend fun getAllRecordsIncludingDeleted(): List<ChargingRecord>
 
     @Query("SELECT * FROM charging_records WHERE id = :id")
     suspend fun getRecordById(id: Long): ChargingRecord?
@@ -37,6 +40,12 @@ interface ChargingRecordDao {
 
     @Query("DELETE FROM charging_records WHERE id = :id")
     suspend fun deleteRecordById(id: Long)
+
+    @Query("UPDATE charging_records SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun softDeleteById(id: Long, updatedAt: Long)
+
+    @Query("UPDATE charging_records SET isDeleted = 1, updatedAt = :updatedAt WHERE isDeleted = 0")
+    suspend fun softDeleteAll(updatedAt: Long)
 
     @Query("DELETE FROM charging_records")
     suspend fun deleteAllRecords()

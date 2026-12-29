@@ -10,6 +10,8 @@ class ChargingRepository(private val dao: ChargingRecordDao) {
 
     suspend fun getAllRecords(): List<ChargingRecord> = dao.getAllRecords()
 
+    suspend fun getAllRecordsIncludingDeleted(): List<ChargingRecord> = dao.getAllRecordsIncludingDeleted()
+
     suspend fun getRecordById(id: Long): ChargingRecord? = dao.getRecordById(id)
 
     suspend fun insert(record: ChargingRecord): Long = dao.insertRecord(record)
@@ -21,6 +23,10 @@ class ChargingRepository(private val dao: ChargingRecordDao) {
     suspend fun delete(record: ChargingRecord) = dao.deleteRecord(record)
 
     suspend fun deleteById(id: Long) = dao.deleteRecordById(id)
+
+    suspend fun softDeleteById(id: Long, updatedAt: Long) = dao.softDeleteById(id, updatedAt)
+
+    suspend fun softDeleteAll(updatedAt: Long) = dao.softDeleteAll(updatedAt)
 
     suspend fun deleteAll() = dao.deleteAllRecords()
 

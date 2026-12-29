@@ -146,9 +146,12 @@ class EVViewModel(application: Application) : AndroidViewModel(application) {
     init {
         // Check if database is empty on first launch, load initial sample data for rich experience
         viewModelScope.launch {
-            val existing = chargingRepo.getAllRecords()
-            if (existing.isEmpty()) {
+            val existing = chargingRepo.getAllRecordsIncludingDeleted()
+            if (existing.isEmpty() && !settingsRepo.hasInitializedSampleData()) {
                 chargingRepo.insertAll(SampleData.getSampleRecords())
+                settingsRepo.markSampleDataInitialized()
+            } else if (existing.isNotEmpty() && !settingsRepo.hasInitializedSampleData()) {
+                settingsRepo.markSampleDataInitialized()
             }
         }
     }
@@ -196,13 +199,16 @@ class EVViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteRecord(record: ChargingRecord) {
         viewModelScope.launch {
-            chargingRepo.delete(record)
+            chargingRepo.softDeleteById(record.id, System.currentTimeMillis())
+            triggerAutoSyncIfEnabled()
         }
     }
 
     fun deleteAllRecords() {
         viewModelScope.launch {
-            chargingRepo.deleteAll()
+            chargingRepo.softDeleteAll(System.currentTimeMillis())
+            settingsRepo.markSampleDataInitialized()
+            triggerAutoSyncIfEnabled()
         }
     }
 
@@ -268,9 +274,14 @@ class EVViewModel(application: Application) : AndroidViewModel(application) {
 
         _isCloudSyncing.value = true
         return try {
-            val localRecords = chargingRepo.getAllRecords()
             val lastSync = cloudflareLastSyncTime.value
-            val res = CloudflareSyncService.syncRecords(url, secret, localRecords, lastSync)
+            val recordsToUpload = if (lastSync == 0L) {
+                chargingRepo.getAllRecordsIncludingDeleted()
+            } else {
+                val sinceWithBuffer = (lastSync - 60_000L).coerceAtLeast(0L)
+                chargingRepo.getUpdatedSince(sinceWithBuffer)
+            }
+            val res = CloudflareSyncService.syncRecords(url, secret, recordsToUpload, lastSync)
 
             if (res.isSuccess) {
                 val syncResult = res.getOrThrow()
@@ -278,10 +289,10 @@ class EVViewModel(application: Application) : AndroidViewModel(application) {
                 for (srv in syncResult.downloadedRecords) {
                     val local = chargingRepo.getBySyncId(srv.syncId)
                     if (local != null) {
-                        if (srv.updatedAt > local.updatedAt) {
+                        if (srv.updatedAt > local.updatedAt || (srv.updatedAt == local.updatedAt && srv.isDeleted && !local.isDeleted)) {
                             chargingRepo.update(srv.copy(id = local.id))
                         }
-                    } else {
+                    } else if (!srv.isDeleted) {
                         chargingRepo.insert(srv.copy(id = 0))
                     }
                 }
@@ -309,13 +320,15 @@ class EVViewModel(application: Application) : AndroidViewModel(application) {
             val res = CloudflareSyncService.restoreFromCloud(url, secret)
             if (res.isSuccess) {
                 val cloudRecords = res.getOrThrow()
-                if (cloudRecords.isEmpty()) {
+                val activeCloudRecords = cloudRecords.filter { !it.isDeleted }
+                if (activeCloudRecords.isEmpty()) {
                     Pair(false, "Cloudflare D1 雲端資料庫目前為空，沒有可還原的紀錄")
                 } else {
                     chargingRepo.deleteAll()
-                    chargingRepo.insertAll(cloudRecords)
+                    chargingRepo.insertAll(activeCloudRecords)
+                    settingsRepo.markSampleDataInitialized()
                     settingsRepo.updateLastSyncTime(System.currentTimeMillis())
-                    Pair(true, "成功從 Cloudflare D1 還原 ${cloudRecords.size} 筆紀錄！")
+                    Pair(true, "成功從 Cloudflare D1 還原 ${activeCloudRecords.size} 筆紀錄！")
                 }
             } else {
                 Pair(false, res.exceptionOrNull()?.localizedMessage ?: "雲端還原失敗")

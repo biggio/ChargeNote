@@ -298,6 +298,7 @@ fun HistoryScreen(
     if (showAddDialog) {
         AddEditRecordDialog(
             latestOdometer = records.firstOrNull()?.odometerKm ?: 0.0,
+            latestRecordTimestamp = records.firstOrNull()?.timestamp ?: 0L,
             viewModel = viewModel,
             onDismiss = { showAddDialog = false },
             onSave = { newRecord ->

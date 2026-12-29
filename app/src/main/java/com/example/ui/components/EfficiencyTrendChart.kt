@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -265,6 +266,12 @@ fun EfficiencyTrendChart(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Canvas Chart Area
+            val gridLineColor = extendedColors.cardBorder.copy(alpha = 0.7f)
+            val lineColor = extendedColors.accentPrimary
+            val pointFillColor = extendedColors.cardBackground
+            val axisLabelArgb = extendedColors.textSecondary.toArgb()
+            val selectedAxisLabelArgb = extendedColors.textPrimary.toArgb()
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -303,7 +310,7 @@ fun EfficiencyTrendChart(
                     // Y Grid Lines and Labels
                     val yTicks = listOf(0.0, maxY * 0.333, maxY * 0.666, maxY)
                     val gridPaint = android.graphics.Paint().apply {
-                        color = android.graphics.Color.parseColor("#94A3B8")
+                        color = axisLabelArgb
                         textSize = 28f
                         isAntiAlias = true
                     }
@@ -312,7 +319,7 @@ fun EfficiencyTrendChart(
                         val yPos = topPadding + chartHeight - ((tick - minY) / (maxY - minY) * chartHeight).toFloat()
                         // Draw grid line
                         drawLine(
-                            color = Color(0xFF334155).copy(alpha = 0.5f),
+                            color = gridLineColor,
                             start = Offset(leftPadding, yPos),
                             end = Offset(size.width - rightPadding, yPos),
                             strokeWidth = 1.dp.toPx()
@@ -371,8 +378,8 @@ fun EfficiencyTrendChart(
                             path = fillPath,
                             brush = Brush.verticalGradient(
                                 listOf(
-                                    Color(0xFF38BDF8).copy(alpha = 0.25f),
-                                    Color(0xFF2563EB).copy(alpha = 0.02f)
+                                    lineColor.copy(alpha = 0.25f),
+                                    lineColor.copy(alpha = 0.02f)
                                 ),
                                 startY = topPadding,
                                 endY = topPadding + chartHeight
@@ -386,7 +393,7 @@ fun EfficiencyTrendChart(
 
                         drawPath(
                             path = linePath,
-                            color = Color(0xFF38BDF8),
+                            color = lineColor,
                             style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
                         )
 
@@ -426,12 +433,12 @@ fun EfficiencyTrendChart(
                             } else {
                                 // Normal point
                                 drawCircle(
-                                    color = Color(0xFF0F172A),
+                                    color = pointFillColor,
                                     radius = 5.dp.toPx(),
                                     center = point
                                 )
                                 drawCircle(
-                                    color = Color(0xFF38BDF8),
+                                    color = lineColor,
                                     radius = 4.dp.toPx(),
                                     center = point
                                 )
@@ -439,7 +446,7 @@ fun EfficiencyTrendChart(
 
                             // X Axis Labels
                             val xLabelPaint = android.graphics.Paint().apply {
-                                color = if (isSelected) android.graphics.Color.WHITE else android.graphics.Color.parseColor("#94A3B8")
+                                color = if (isSelected) selectedAxisLabelArgb else axisLabelArgb
                                 textSize = if (isSelected) 30f else 24f
                                 isFakeBoldText = isSelected
                                 isAntiAlias = true

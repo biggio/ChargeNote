@@ -35,7 +35,7 @@ export default {
 
       if (env.DB) {
         try {
-          const res = await env.DB.prepare("SELECT count(*) as total FROM charging_records").first();
+          const res = await env.DB.prepare("SELECT count(*) as total FROM charging_records WHERE is_deleted = 0").first();
           dbStatus = "connected";
           recordCount = res ? res.total : 0;
         } catch (dbErr) {
@@ -96,7 +96,7 @@ export default {
 async function handleGetSync(db, since) {
   const query = since > 0
     ? "SELECT * FROM charging_records WHERE updated_at > ? ORDER BY updated_at ASC"
-    : "SELECT * FROM charging_records ORDER BY timestamp DESC";
+    : "SELECT * FROM charging_records WHERE is_deleted = 0 ORDER BY timestamp DESC";
   
   const stmt = since > 0 ? db.prepare(query).bind(since) : db.prepare(query);
   const { results } = await stmt.all();
@@ -179,7 +179,7 @@ async function handlePostSync(db, body) {
   // Fetch updates for the client
   const fetchQuery = clientSince > 0
     ? "SELECT * FROM charging_records WHERE updated_at > ? ORDER BY updated_at ASC"
-    : "SELECT * FROM charging_records ORDER BY timestamp DESC";
+    : "SELECT * FROM charging_records WHERE is_deleted = 0 ORDER BY timestamp DESC";
   
   const stmt = clientSince > 0 ? db.prepare(fetchQuery).bind(clientSince) : db.prepare(fetchQuery);
   const { results } = await stmt.all();
@@ -196,7 +196,7 @@ async function handlePostSync(db, body) {
  * Handle GET /api/backup
  */
 async function handleGetAllRecords(db) {
-  const { results } = await db.prepare("SELECT * FROM charging_records ORDER BY timestamp ASC").all();
+  const { results } = await db.prepare("SELECT * FROM charging_records WHERE is_deleted = 0 ORDER BY timestamp ASC").all();
   return jsonResponse({
     success: true,
     records: results || [],
