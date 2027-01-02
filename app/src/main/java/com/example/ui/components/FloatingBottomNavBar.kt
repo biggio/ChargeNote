@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.LocalExtendedColors
 
 enum class AppTab(
     val label: String,
@@ -63,6 +65,7 @@ fun FloatingBottomNavBar(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val extendedColors = LocalExtendedColors.current
 
     Row(
         modifier = modifier
@@ -72,12 +75,13 @@ fun FloatingBottomNavBar(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Floating Pill Navigation Bar
+        // Floating Frosted Glass Pill Navigation Bar
         Surface(
             shape = CircleShape,
-            color = colorScheme.surfaceContainerHigh,
-            shadowElevation = 8.dp,
-            tonalElevation = 4.dp,
+            color = extendedColors.glassSurface,
+            border = BorderStroke(1.dp, extendedColors.glassBorder),
+            shadowElevation = if (extendedColors.isDark) 12.dp else 8.dp,
+            tonalElevation = 0.dp,
             modifier = Modifier
                 .weight(1f)
                 .height(64.dp)
@@ -92,12 +96,14 @@ fun FloatingBottomNavBar(
                 AppTab.entries.forEach { tab ->
                     val isSelected = tab == currentTab
                     val pillColor by animateColorAsState(
-                        targetValue = if (isSelected) colorScheme.secondaryContainer else Color.Transparent,
+                        targetValue = if (isSelected) {
+                            colorScheme.primary.copy(alpha = if (extendedColors.isDark) 0.18f else 0.14f)
+                        } else Color.Transparent,
                         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                         label = "navPillColor"
                     )
                     val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
+                        targetValue = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
                         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                         label = "navContentColor"
                     )
@@ -138,13 +144,14 @@ fun FloatingBottomNavBar(
             }
         }
 
-        // Detached M3 Expressive Squircle FAB
+        // Detached v3.0 Cockpit Squircle FAB
         Surface(
             onClick = onAddClick,
             shape = RoundedCornerShape(20.dp),
             color = colorScheme.primary,
             contentColor = colorScheme.onPrimary,
-            shadowElevation = 8.dp,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+            shadowElevation = 10.dp,
             modifier = Modifier
                 .size(60.dp)
                 .testTag("add_record_fab")

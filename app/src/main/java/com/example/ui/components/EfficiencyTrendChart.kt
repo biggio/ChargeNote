@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,7 +25,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -40,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.VehicleSettings
+import com.example.ui.theme.LocalExtendedColors
 import com.example.util.CalculationUtils
 import com.example.util.ChartMetric
 import com.example.util.OverallMetrics
@@ -61,6 +65,7 @@ fun EfficiencyTrendChart(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val extendedColors = LocalExtendedColors.current
 
     val dataPoints = remember(periodStatsList, chartMetric) {
         periodStatsList.map { stat ->
@@ -95,15 +100,22 @@ fun EfficiencyTrendChart(
         }
     } else 0.0
 
-    val gridLineColor = colorScheme.outlineVariant.copy(alpha = 0.6f)
-    val lineColor = colorScheme.primary
+    val gridLineColor = colorScheme.outlineVariant.copy(alpha = if (extendedColors.isDark) 0.55f else 0.7f)
+    val lineColorStart = extendedColors.dcColor
+    val lineColorEnd = extendedColors.acColor
+    val lineColor = extendedColors.acColor
     val pointFillColor = colorScheme.surfaceContainerLow
     val axisLabelArgb = colorScheme.onSurfaceVariant.toArgb()
     val selectedAxisLabelArgb = colorScheme.onSurface.toArgb()
+    val tooltipBgColor = if (extendedColors.isDark) Color(0xFF0F172A) else Color(0xFF0F172A)
+    val tooltipBorderColor = extendedColors.acColor.copy(alpha = 0.65f)
+    val tooltipTextArgb = Color.White.toArgb()
 
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, extendedColors.glassBorder),
+        shadowElevation = if (extendedColors.isDark) 0.dp else 1.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag("efficiency_trend_chart")
@@ -262,7 +274,8 @@ fun EfficiencyTrendChart(
                             color = gridLineColor,
                             start = Offset(leftPadding, yPos),
                             end = Offset(size.width - rightPadding, yPos),
-                            strokeWidth = 1.dp.toPx()
+                            strokeWidth = 1.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
                         )
                         drawContext.canvas.nativeCanvas.drawText(
                             String.format(java.util.Locale.US, "%.1f", tick),
@@ -326,7 +339,7 @@ fun EfficiencyTrendChart(
                         drawPath(
                             path = fillPath,
                             brush = Brush.verticalGradient(
-                                listOf(lineColor.copy(alpha = 0.28f), lineColor.copy(alpha = 0.02f)),
+                                listOf(lineColorEnd.copy(alpha = 0.24f), lineColorStart.copy(alpha = 0.02f)),
                                 startY = topPadding,
                                 endY = topPadding + chartHeight
                             )
@@ -334,29 +347,34 @@ fun EfficiencyTrendChart(
 
                         drawPath(
                             path = linePath,
-                            color = lineColor,
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(lineColorStart, lineColorEnd),
+                                startX = leftPadding,
+                                endX = size.width - rightPadding
+                            ),
                             style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                         )
 
                         points.forEachIndexed { idx, point ->
                             val stat = dataPoints[idx].first
+                            val rawVal = dataPoints[idx].second
                             val isSelected = stat.periodKey == selectedPeriodKey
 
                             if (isSelected) {
                                 drawLine(
-                                    color = lineColor.copy(alpha = 0.45f),
+                                    color = lineColorEnd.copy(alpha = 0.45f),
                                     start = Offset(point.x, topPadding),
                                     end = Offset(point.x, topPadding + chartHeight),
                                     strokeWidth = 1.5.dp.toPx(),
                                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
                                 )
                                 drawCircle(
-                                    color = lineColor.copy(alpha = 0.22f),
+                                    color = lineColorEnd.copy(alpha = 0.24f),
                                     radius = 12.dp.toPx(),
                                     center = point
                                 )
                                 drawCircle(
-                                    color = lineColor,
+                                    color = lineColorEnd,
                                     radius = 6.5.dp.toPx(),
                                     center = point
                                 )
@@ -364,6 +382,47 @@ fun EfficiencyTrendChart(
                                     color = pointFillColor,
                                     radius = 3.dp.toPx(),
                                     center = point
+                                )
+
+                                // Floating Tooltip Pill (clamped inside chart bounds)
+                                val unitSuffix = when (chartMetric) {
+                                    ChartMetric.KM_PER_KWH -> " km/kWh"
+                                    ChartMetric.KWH_PER_100KM -> " kWh"
+                                    ChartMetric.COST_PER_KM -> " $/km"
+                                }
+                                val tooltipText = "${CalculationUtils.formatNumber(rawVal, 2)}$unitSuffix"
+                                val tooltipPaint = android.graphics.Paint().apply {
+                                    color = tooltipTextArgb
+                                    textSize = 26f
+                                    isFakeBoldText = true
+                                    isAntiAlias = true
+                                    textAlign = android.graphics.Paint.Align.CENTER
+                                }
+                                val textWidth = tooltipPaint.measureText(tooltipText)
+                                val pillWidth = textWidth + 24.dp.toPx()
+                                val pillHeight = 26.dp.toPx()
+                                val pillLeft = (point.x - pillWidth / 2f)
+                                    .coerceIn(leftPadding, (size.width - rightPadding - pillWidth).coerceAtLeast(leftPadding))
+                                val pillTop = (point.y - 16.dp.toPx() - pillHeight).coerceAtLeast(2.dp.toPx())
+
+                                drawRoundRect(
+                                    color = tooltipBgColor,
+                                    topLeft = Offset(pillLeft, pillTop),
+                                    size = Size(pillWidth, pillHeight),
+                                    cornerRadius = CornerRadius(13.dp.toPx(), 13.dp.toPx())
+                                )
+                                drawRoundRect(
+                                    color = tooltipBorderColor,
+                                    topLeft = Offset(pillLeft, pillTop),
+                                    size = Size(pillWidth, pillHeight),
+                                    cornerRadius = CornerRadius(13.dp.toPx(), 13.dp.toPx()),
+                                    style = Stroke(width = 1.dp.toPx())
+                                )
+                                drawContext.canvas.nativeCanvas.drawText(
+                                    tooltipText,
+                                    pillLeft + pillWidth / 2f,
+                                    pillTop + pillHeight / 2f + 9f,
+                                    tooltipPaint
                                 )
                             } else {
                                 drawCircle(

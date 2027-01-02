@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +41,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +79,7 @@ fun DashboardScreen(
     val vehicleSettings by viewModel.vehicleSettings.collectAsState()
     val overallMetrics by viewModel.overallMetrics.collectAsState()
     val latestMonth by viewModel.latestMonthSummary.collectAsState()
+    val periodStatsList by viewModel.periodStatsList.collectAsState()
     val isCloudSyncing by viewModel.isCloudSyncing.collectAsState()
     val cloudflareWorkerUrl by viewModel.cloudflareWorkerUrl.collectAsState()
     val cloudflareLastSyncTime by viewModel.cloudflareLastSyncTime.collectAsState()
@@ -121,8 +131,13 @@ fun DashboardScreen(
 
             Surface(
                 shape = CircleShape,
-                color = if (hasUrl) colorScheme.secondaryContainer else colorScheme.surfaceContainerHigh,
-                contentColor = if (hasUrl) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
+                color = colorScheme.surfaceContainerLow,
+                border = BorderStroke(
+                    1.dp,
+                    if (hasUrl && cloudflareLastSyncTime > 0L) extendedColors.acColor.copy(alpha = 0.45f)
+                    else extendedColors.glassBorder
+                ),
+                contentColor = if (hasUrl) colorScheme.onSurface else colorScheme.onSurfaceVariant,
                 onClick = {
                     if (!isCloudSyncing && hasUrl) {
                         scope.launch {
@@ -143,13 +158,26 @@ fun DashboardScreen(
                         CircularProgressIndicator(
                             modifier = Modifier.size(13.dp),
                             strokeWidth = 2.dp,
-                            color = colorScheme.onSecondaryContainer
+                            color = extendedColors.acColor
                         )
                     } else {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    when {
+                                        hasUrl && cloudflareLastSyncTime > 0L -> extendedColors.acColor
+                                        hasUrl -> extendedColors.costOrange
+                                        else -> colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                    }
+                                )
+                        )
                         Icon(
                             imageVector = if (hasUrl) Icons.Default.CloudDone else Icons.Default.CloudOff,
                             contentDescription = "Sync Status",
-                            modifier = Modifier.size(15.dp)
+                            tint = if (hasUrl && cloudflareLastSyncTime > 0L) extendedColors.acColor else colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                     Text(
@@ -176,7 +204,9 @@ fun DashboardScreen(
             // Left Tall Highlight: Latest Month Spend
             Surface(
                 shape = RoundedCornerShape(26.dp),
-                color = colorScheme.surfaceContainerHigh,
+                color = colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, extendedColors.glassBorder),
+                shadowElevation = if (extendedColors.isDark) 0.dp else 1.dp,
                 onClick = onNavigateToAnalytics,
                 modifier = Modifier
                     .weight(1f)
@@ -202,13 +232,13 @@ fun DashboardScreen(
                             modifier = Modifier
                                 .size(32.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(colorScheme.tertiaryContainer),
+                                .background(extendedColors.costOrange.copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AttachMoney,
                                 contentDescription = "Cost",
-                                tint = colorScheme.onTertiaryContainer,
+                                tint = extendedColors.costOrange,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -230,13 +260,15 @@ fun DashboardScreen(
                         Text(
                             text = "平均 ${CalculationUtils.formatNumber(overallMetrics.avgCostPerKwh, 2)} 元/度",
                             fontSize = 11.sp,
-                            color = colorScheme.onSurfaceVariant
+                            color = colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TabularFontFeature)
                         )
                         Text(
                             text = "每公里 ${CalculationUtils.formatNumber(overallMetrics.avgCostPerKm, 2)} 元",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = colorScheme.primary
+                            color = extendedColors.acColor,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TabularFontFeature)
                         )
                     }
                 }
@@ -249,38 +281,89 @@ fun DashboardScreen(
             ) {
                 Surface(
                     shape = RoundedCornerShape(22.dp),
-                    color = colorScheme.surfaceContainer,
+                    color = colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, extendedColors.glassBorder),
+                    shadowElevation = if (extendedColors.isDark) 0.dp else 1.dp,
                     onClick = onNavigateToAnalytics,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(80.dp)
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.Center
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "校正均電耗",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorScheme.onSurfaceVariant
-                        )
-                        Row(verticalAlignment = Alignment.Bottom) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.Center
+                        ) {
                             Text(
-                                text = CalculationUtils.formatNumber(overallMetrics.avgEfficiencyKmPerKwh, 2),
-                                fontSize = 21.sp,
-                                fontWeight = FontWeight.Black,
-                                color = colorScheme.onSurface,
-                                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = TabularFontFeature)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = "km/kWh",
+                                text = "校正均電耗",
                                 fontSize = 11.sp,
-                                color = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 2.dp)
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    text = CalculationUtils.formatNumber(overallMetrics.avgEfficiencyKmPerKwh, 2),
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = colorScheme.onSurface,
+                                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = TabularFontFeature)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = "km/kWh",
+                                    fontSize = 10.sp,
+                                    color = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = 2.dp),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        // Compact Sparkline
+                        val sparkValues = periodStatsList.takeLast(6).map { it.efficiencyKmPerKwh }.filter { it > 0.0 }
+                        val sparkColor = extendedColors.sparklineColor
+                        Canvas(
+                            modifier = Modifier
+                                .size(width = 40.dp, height = 28.dp)
+                        ) {
+                            val pts = if (sparkValues.size >= 2) sparkValues else listOf(5.2, 5.5, 5.4, 5.9, 6.2)
+                            val minV = pts.minOrNull() ?: 0.0
+                            val maxV = pts.maxOrNull() ?: 1.0
+                            val range = (maxV - minV).coerceAtLeast(0.1)
+                            val step = size.width / (pts.size - 1).coerceAtLeast(1)
+                            val offsets = pts.mapIndexed { idx, v ->
+                                val x = idx * step
+                                val y = size.height - (((v - minV) / range).toFloat() * (size.height - 6f)) - 3f
+                                Offset(x, y)
+                            }
+                            val path = Path().apply {
+                                moveTo(offsets.first().x, offsets.first().y)
+                                for (i in 1 until offsets.size) {
+                                    lineTo(offsets[i].x, offsets[i].y)
+                                }
+                            }
+                            val fillPath = Path().apply {
+                                addPath(path)
+                                lineTo(offsets.last().x, size.height)
+                                lineTo(offsets.first().x, size.height)
+                                close()
+                            }
+                            drawPath(
+                                path = fillPath,
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(sparkColor.copy(alpha = 0.28f), Color.Transparent)
+                                )
+                            )
+                            drawPath(
+                                path = path,
+                                color = sparkColor,
+                                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                             )
                         }
                     }
@@ -288,7 +371,9 @@ fun DashboardScreen(
 
                 Surface(
                     shape = RoundedCornerShape(22.dp),
-                    color = colorScheme.surfaceContainer,
+                    color = colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, extendedColors.glassBorder),
+                    shadowElevation = if (extendedColors.isDark) 0.dp else 1.dp,
                     onClick = onNavigateToAnalytics,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -327,11 +412,20 @@ fun DashboardScreen(
             }
         }
 
-        // 4. AI Quick Scan Expressive Banner
+        // 4. AI Quick Scan Expressive Banner (Gradient Hairline Border)
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = colorScheme.secondaryContainer,
-            contentColor = colorScheme.onSecondaryContainer,
+            color = colorScheme.surfaceContainer,
+            contentColor = colorScheme.onSurface,
+            border = BorderStroke(
+                1.dp,
+                Brush.horizontalGradient(
+                    listOf(
+                        extendedColors.acColor.copy(alpha = 0.55f),
+                        extendedColors.dcColor.copy(alpha = 0.55f)
+                    )
+                )
+            ),
             onClick = onOpenAddSheet,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -350,13 +444,17 @@ fun DashboardScreen(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(colorScheme.primary),
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(extendedColors.acColor, extendedColors.dcColor)
+                                )
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = "AI Scan",
-                            tint = colorScheme.onPrimary,
+                            tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -365,12 +463,12 @@ fun DashboardScreen(
                         Text(
                             text = "AI 拍照／截圖快速記帳",
                             style = MaterialTheme.typography.titleMedium,
-                            color = colorScheme.onSecondaryContainer
+                            color = colorScheme.onSurface
                         )
                         Text(
                             text = "自動辨識度數、金額、日期與站點",
                             fontSize = 12.sp,
-                            color = colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
+                            color = colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -379,14 +477,14 @@ fun DashboardScreen(
 
                 Surface(
                     shape = CircleShape,
-                    color = colorScheme.surface
+                    color = colorScheme.primary,
+                    contentColor = colorScheme.onPrimary
                 ) {
                     Text(
                         text = "掃描",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                     )
                 }
             }
@@ -431,9 +529,17 @@ fun DashboardScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 latestThree.forEach { rec ->
                     val isDc = rec.chargeType.equals("DC", ignoreCase = true)
+                    val typeColor = if (isDc) extendedColors.dcColor else extendedColors.acColor
+                    val socText = if (rec.startSocPercent != null) {
+                        "${rec.startSocPercent}%→${rec.socPercent}%"
+                    } else {
+                        "電量 ${rec.socPercent}%"
+                    }
                     Surface(
                         shape = RoundedCornerShape(22.dp),
                         color = colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, extendedColors.glassBorder),
+                        shadowElevation = if (extendedColors.isDark) 0.dp else 1.dp,
                         onClick = { onEditRecord(rec) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -452,15 +558,13 @@ fun DashboardScreen(
                                     modifier = Modifier
                                         .size(40.dp)
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(
-                                            if (isDc) colorScheme.primaryContainer else extendedColors.acColor.copy(alpha = 0.16f)
-                                        ),
+                                        .background(typeColor.copy(alpha = 0.15f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = if (isDc) Icons.Default.Bolt else Icons.Default.Power,
                                         contentDescription = rec.chargeType,
-                                        tint = if (isDc) colorScheme.onPrimaryContainer else extendedColors.acColor,
+                                        tint = typeColor,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -479,19 +583,19 @@ fun DashboardScreen(
                                         )
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = colorScheme.surfaceContainerHighest
+                                            color = typeColor.copy(alpha = 0.14f)
                                         ) {
                                             Text(
                                                 text = rec.chargeType,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                                color = typeColor,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
                                     }
                                     Text(
-                                        text = "${CalculationUtils.formatDate(rec.timestamp, "MM/dd")} · ${CalculationUtils.formatNumber(rec.energyKwh, 1)} kWh · 電量 ${rec.socPercent}%",
+                                        text = "${CalculationUtils.formatDate(rec.timestamp, "MM/dd")} · ${CalculationUtils.formatNumber(rec.energyKwh, 1)} kWh · $socText",
                                         fontSize = 12.sp,
                                         color = colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TabularFontFeature)
@@ -523,6 +627,6 @@ fun DashboardScreen(
         }
 
         // Clearance for Floating Pill Nav Bar
-        Spacer(modifier = Modifier.height(104.dp))
+        Spacer(modifier = Modifier.height(108.dp))
     }
 }

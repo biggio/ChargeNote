@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -62,6 +63,7 @@ fun HistoryScreen(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val extendedColors = LocalExtendedColors.current
     val records by viewModel.records.collectAsState()
     val vehicleSettings by viewModel.vehicleSettings.collectAsState()
     val recordIntervalMap by viewModel.recordIntervalMap.collectAsState()
@@ -122,7 +124,8 @@ fun HistoryScreen(
         // Expressive Pill Search Bar
         Surface(
             shape = CircleShape,
-            color = colorScheme.surfaceContainerHigh,
+            color = colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, extendedColors.glassBorder),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp)
@@ -219,8 +222,12 @@ fun HistoryScreen(
                 val isSelected = historyFilter == key && operatorFilter == null
                 Surface(
                     shape = CircleShape,
-                    color = if (isSelected) colorScheme.primaryContainer else colorScheme.surfaceContainer,
-                    contentColor = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                    color = if (isSelected) colorScheme.primary.copy(alpha = if (extendedColors.isDark) 0.20f else 0.14f) else colorScheme.surfaceContainerLow,
+                    contentColor = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSelected) colorScheme.primary.copy(alpha = 0.45f) else extendedColors.glassBorder
+                    ),
                     onClick = { viewModel.setHistoryFilter(key) }
                 ) {
                     Text(
@@ -246,6 +253,7 @@ fun HistoryScreen(
                 Surface(
                     shape = RoundedCornerShape(28.dp),
                     color = colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, extendedColors.glassBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -343,10 +351,13 @@ fun HistoryRecordCard(
     val colorScheme = MaterialTheme.colorScheme
     val extendedColors = LocalExtendedColors.current
     val isDc = record.chargeType.equals("DC", ignoreCase = true)
+    val typeColor = if (isDc) extendedColors.dcColor else extendedColors.acColor
 
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, extendedColors.glassBorder),
+        shadowElevation = if (extendedColors.isDark) 0.dp else 1.dp,
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
@@ -368,13 +379,14 @@ fun HistoryRecordCard(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = if (isDc) colorScheme.primaryContainer else extendedColors.acColor.copy(alpha = 0.16f)
+                        color = typeColor.copy(alpha = 0.15f),
+                        border = BorderStroke(1.dp, typeColor.copy(alpha = 0.30f))
                     ) {
                         Text(
                             text = if (isDc) "DC" else "AC",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isDc) colorScheme.onPrimaryContainer else extendedColors.acColor,
+                            color = typeColor,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                         )
                     }

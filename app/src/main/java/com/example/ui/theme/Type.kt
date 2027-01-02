@@ -98,9 +98,9 @@ val Typography = Typography(
 
 val TabularHeroNumber = TextStyle(
     fontWeight = FontWeight.Black,
-    fontSize = 36.sp,
-    lineHeight = 40.sp,
-    letterSpacing = (-1.0).sp,
+    fontSize = 38.sp,
+    lineHeight = 42.sp,
+    letterSpacing = (-1.2).sp,
     fontFeatureSettings = TabularFontFeature
 )
 

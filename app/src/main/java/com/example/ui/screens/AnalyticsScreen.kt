@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -125,6 +126,8 @@ fun AnalyticsScreen(
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, extendedColors.glassBorder),
+                shadowElevation = if (extendedColors.isDark) 0.dp else 1.dp,
                 onClick = { isTableExpanded = !isTableExpanded },
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -223,6 +226,6 @@ fun AnalyticsScreen(
         }
 
         // Clearance for Floating Pill Nav Bar
-        Spacer(modifier = Modifier.height(104.dp))
+        Spacer(modifier = Modifier.height(108.dp))
     }
 }

@@ -22,6 +22,7 @@ import com.example.data.model.AppThemeConfig
 import com.example.data.model.ThemeMode
 
 data class ExtendedColors(
+    val isDark: Boolean,
     val cardBackground: Color,
     val cardBorder: Color,
     val subCardBackground: Color,
@@ -36,26 +37,37 @@ data class ExtendedColors(
     val dcColor: Color,
     val acColor: Color,
     val costOrange: Color,
-    val rangeCyan: Color
+    val rangeCyan: Color,
+    val glassBorder: Color,
+    val glassSurface: Color,
+    val heroGlowStart: Color,
+    val heroGlowEnd: Color,
+    val sparklineColor: Color
 )
 
 val LocalExtendedColors = compositionLocalOf {
     ExtendedColors(
+        isDark = false,
         cardBackground = BlueLightPalette.surfaceContainerLow,
         cardBorder = BlueLightPalette.outlineVariant,
         subCardBackground = BlueLightPalette.surfaceContainer,
         heroBackground = BlueLightPalette.primaryContainer,
         heroText = BlueLightPalette.onPrimaryContainer,
-        heroSubCardBg = Color.White.copy(alpha = 0.55f),
+        heroSubCardBg = Color.White.copy(alpha = 0.72f),
         accentPrimary = BlueLightPalette.primary,
         accentSecondary = BlueLightPalette.secondary,
         textPrimary = BlueLightPalette.onSurface,
         textSecondary = BlueLightPalette.onSurfaceVariant,
         textMuted = BlueLightPalette.onSurfaceVariant.copy(alpha = 0.72f),
-        dcColor = BlueLightPalette.primary,
-        acColor = ChargeACColor,
-        costOrange = CostOrange,
-        rangeCyan = BlueLightPalette.primary
+        dcColor = ElectricCyan,
+        acColor = EnergyEmerald,
+        costOrange = ThermalAmber,
+        rangeCyan = ElectricCyan,
+        glassBorder = CeramicSurfaceHighest,
+        glassSurface = Color.White.copy(alpha = 0.92f),
+        heroGlowStart = EnergyEmerald.copy(alpha = 0.12f),
+        heroGlowEnd = ElectricCyan.copy(alpha = 0.08f),
+        sparklineColor = EnergyEmerald
     )
 }
 
@@ -154,21 +166,27 @@ fun EVAppTheme(
     }
 
     val extendedColors = ExtendedColors(
+        isDark = isDark,
         cardBackground = colorScheme.surfaceContainerLow,
-        cardBorder = colorScheme.outlineVariant,
+        cardBorder = if (isDark) Color.White.copy(alpha = 0.09f) else CeramicSurfaceHighest,
         subCardBackground = colorScheme.surfaceContainer,
-        heroBackground = colorScheme.primaryContainer,
-        heroText = colorScheme.onPrimaryContainer,
-        heroSubCardBg = colorScheme.surface.copy(alpha = if (isDark) 0.16f else 0.55f),
+        heroBackground = colorScheme.surfaceContainerLow,
+        heroText = colorScheme.onSurface,
+        heroSubCardBg = if (isDark) Color.White.copy(alpha = 0.08f) else colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
         accentPrimary = colorScheme.primary,
-        accentSecondary = if (isDark) colorScheme.primary else colorScheme.secondary,
+        accentSecondary = if (isDark) ElectricCyanDark else ElectricCyan,
         textPrimary = colorScheme.onSurface,
         textSecondary = colorScheme.onSurfaceVariant,
         textMuted = colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-        dcColor = colorScheme.primary,
-        acColor = if (isDark) ChargeACColorDark else ChargeACColor,
-        costOrange = if (isDark) CostOrangeDark else CostOrange,
-        rangeCyan = colorScheme.primary
+        dcColor = if (isDark) ElectricCyanDark else ElectricCyan,
+        acColor = if (isDark) EnergyEmeraldDark else EnergyEmerald,
+        costOrange = if (isDark) ThermalAmberDark else ThermalAmber,
+        rangeCyan = if (isDark) ElectricCyanDark else ElectricCyan,
+        glassBorder = if (isDark) Color.White.copy(alpha = 0.09f) else CeramicSurfaceHighest,
+        glassSurface = if (isDark) ObsidianSurfaceLow.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.92f),
+        heroGlowStart = colorScheme.primary.copy(alpha = if (isDark) 0.24f else 0.12f),
+        heroGlowEnd = (if (isDark) ElectricCyanDark else ElectricCyan).copy(alpha = if (isDark) 0.16f else 0.08f),
+        sparklineColor = if (isDark) EnergyEmeraldDark else EnergyEmerald
     )
 
     CompositionLocalProvider(LocalExtendedColors provides extendedColors) {

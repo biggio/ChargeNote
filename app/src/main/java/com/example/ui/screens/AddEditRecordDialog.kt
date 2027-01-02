@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -398,16 +400,25 @@ fun AddEditRecordDialog(
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // 1. Featured Gemini AI Scanner Card
+                // 1. Featured Gemini AI Scanner Card (Gradient Hairline Border)
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = colorScheme.primaryContainer,
-                    contentColor = colorScheme.onPrimaryContainer,
+                    color = colorScheme.surfaceContainer,
+                    contentColor = colorScheme.onSurface,
+                    border = BorderStroke(
+                        1.dp,
+                        Brush.horizontalGradient(
+                            listOf(
+                                extendedColors.acColor.copy(alpha = 0.6f),
+                                extendedColors.dcColor.copy(alpha = 0.6f)
+                            )
+                        )
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -416,24 +427,38 @@ fun AddEditRecordDialog(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = "Gemini AI",
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(extendedColors.acColor, extendedColors.dcColor)
+                                            )
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoAwesome,
+                                        contentDescription = "Gemini AI",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                                 Text(
                                     text = "Gemini AI 智慧掃描",
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.ExtraBold
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = colorScheme.onSurface
                                 )
                             }
                             if (isRecognizing) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
                                     strokeWidth = 2.dp,
-                                    color = colorScheme.onPrimaryContainer
+                                    color = extendedColors.acColor
                                 )
                             }
                         }
@@ -445,7 +470,7 @@ fun AddEditRecordDialog(
                                 "尚未設定 API Key，請先至「設定 → Gemini AI 金鑰」填寫"
                             },
                             fontSize = 12.sp,
-                            color = colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            color = colorScheme.onSurfaceVariant
                         )
 
                         Row(
@@ -487,8 +512,9 @@ fun AddEditRecordDialog(
 
                             Surface(
                                 shape = CircleShape,
-                                color = colorScheme.surface,
+                                color = colorScheme.surfaceContainerLow,
                                 contentColor = colorScheme.onSurface,
+                                border = BorderStroke(1.dp, extendedColors.glassBorder),
                                 onClick = {
                                     if (!hasApiKey) {
                                         recognitionErrorMessage = "尚未設定 Gemini API Key，請先至「設定」輸入個人金鑰。"

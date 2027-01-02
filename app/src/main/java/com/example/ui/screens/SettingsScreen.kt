@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -50,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.data.model.ThemeMode
+import com.example.ui.theme.LocalExtendedColors
 import com.example.ui.viewmodel.EVViewModel
 import com.example.util.CalculationUtils
 
@@ -69,6 +74,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val extendedColors = LocalExtendedColors.current
     val vehicleSettings by viewModel.vehicleSettings.collectAsState()
     val themeConfig by viewModel.themeConfig.collectAsState()
     val customApiKey by viewModel.customGeminiApiKey.collectAsState()
@@ -106,55 +112,79 @@ fun SettingsScreen(
         // Vehicle Summary Hero Card
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = colorScheme.primaryContainer,
-            contentColor = colorScheme.onPrimaryContainer,
+            color = colorScheme.surfaceContainerLow,
+            contentColor = colorScheme.onSurface,
+            border = BorderStroke(1.dp, extendedColors.glassBorder),
+            shadowElevation = if (extendedColors.isDark) 0.dp else 1.dp,
             onClick = { activeSheet = ActiveSettingsSheet.VEHICLE },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .drawBehind {
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    extendedColors.heroGlowStart,
+                                    extendedColors.heroGlowEnd,
+                                    Color.Transparent
+                                ),
+                                center = Offset(size.width * 0.90f, size.height * 0.25f),
+                                radius = size.width * 0.65f
+                            )
+                        )
+                    }
             ) {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(colorScheme.primary),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.DirectionsCar,
-                            contentDescription = "Vehicle",
-                            tint = colorScheme.onPrimary,
-                            modifier = Modifier.size(24.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(extendedColors.acColor, extendedColors.dcColor)
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DirectionsCar,
+                                contentDescription = "Vehicle",
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column {
+                            Text(
+                                text = vehicleSettings.vehicleName,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${CalculationUtils.formatNumber(vehicleSettings.usableBatteryKwh, 1)} kWh · ${CalculationUtils.formatCurrency(vehicleSettings.officialRangeKm)} km (${vehicleSettings.ratingStandard})",
+                                fontSize = 12.sp,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column {
-                        Text(
-                            text = vehicleSettings.vehicleName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colorScheme.onPrimaryContainer
-                        )
-                        Text(
-                            text = "${CalculationUtils.formatNumber(vehicleSettings.usableBatteryKwh, 1)} kWh · ${CalculationUtils.formatCurrency(vehicleSettings.officialRangeKm)} km (${vehicleSettings.ratingStandard})",
-                            fontSize = 12.sp,
-                            color = colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = "編輯車輛",
+                        tint = colorScheme.onSurfaceVariant
+                    )
                 }
-                Icon(
-                    imageVector = Icons.Default.ChevronRight,
-                    contentDescription = "編輯車輛",
-                    tint = colorScheme.onPrimaryContainer
-                )
             }
         }
 
@@ -314,7 +344,7 @@ fun SettingsScreen(
         }
 
         // Clearance for Floating Pill Nav Bar
-        Spacer(modifier = Modifier.height(104.dp))
+        Spacer(modifier = Modifier.height(108.dp))
     }
 
     // Active Settings Modal Bottom Sheet
@@ -368,9 +398,11 @@ private fun SegmentedSettingsRow(
     trailing: @Composable () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val extendedColors = LocalExtendedColors.current
     Surface(
         shape = shape,
         color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, extendedColors.glassBorder),
         onClick = onClick,
         modifier = Modifier.fillMaxWidth()
     ) {
