@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Monochrome Adaptive Icon (Android 13+ Material You Themed Icons) -->
+    <!-- Two minimalist charging pins -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M44.5,24 C45.88,24 47,25.12 47,26.5 L47,30 L42,30 L42,26.5 C42,25.12 43.12,24 44.5,24 Z M57.5,24 C58.88,24 60,25.12 60,26.5 L60,30 L55,30 L55,26.5 C55,25.12 56.12,24 57.5,24 Z" />
+
+    <!-- Folded-corner note card with negative-space lightning bolt (evenOdd) -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M40,32 L61,32 L74,45 L74,74 C74,77.31 71.31,80 68,80 L40,80 C36.69,80 34,77.31 34,74 L34,38 C34,34.69 36.69,32 40,32 Z M56.5,42 L44.5,58.5 L52.5,58.5 L49.5,72.5 L63.5,54 L55.5,54 Z" />
+</vector>
